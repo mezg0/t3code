@@ -3443,6 +3443,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   } = useComposerStash({
     environmentId,
     linkedEnvironments,
+    activeProjectId,
     composerDraftTarget,
     promptRef,
     readAttachmentDraft: () => ({
