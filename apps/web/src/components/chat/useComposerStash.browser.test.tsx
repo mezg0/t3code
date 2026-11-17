@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -40,6 +40,7 @@ function queuedEditInput(
   const environmentId = EnvironmentId.make("stash-env");
   return {
     environmentId,
+    activeProjectId: ProjectId.make("project-1"),
     composerDraftTarget: target,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),

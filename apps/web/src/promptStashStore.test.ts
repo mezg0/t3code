@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import { removeLocalStorageItem } from "./hooks/useLocalStorage";
 import { createMemoryStorage } from "./lib/storage";
@@ -7,6 +8,7 @@ import {
   PROMPT_STASH_STORAGE_KEY,
   MAX_STASH_ENTRY_ATTACHMENT_CHARS,
   partitionStashAttachments,
+  selectProjectStashEntries,
   usePromptStashStore,
   writePromptStashStorageForTest,
   type PromptStashEntry,
@@ -79,6 +81,21 @@ describe("promptStashStore", () => {
 
   afterEach(() => {
     resetPromptStashStore();
+  });
+
+  it("selects only entries from the same environment and project", () => {
+    const environmentId = EnvironmentId.make("env-1");
+    const projectId = ProjectId.make("p1");
+    const entries = [
+      { ...makeEntry({ id: "match" }), environmentId, projectId },
+      { ...makeEntry({ id: "other-project" }), environmentId, projectId: ProjectId.make("p2") },
+      { ...makeEntry({ id: "other-env" }), environmentId: EnvironmentId.make("env-2"), projectId },
+      makeEntry({ id: "unscoped" }),
+    ];
+    expect(
+      selectProjectStashEntries(entries, environmentId, projectId).map((entry) => entry.id),
+    ).toEqual(["match"]);
+    expect(selectProjectStashEntries(entries, environmentId, null)).toEqual([]);
   });
 
   // regression: #4787 stashed prompts were lost when switching providers
