@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  ProjectId,
   RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -82,6 +83,7 @@ it("keeps the draft when stashing while a pasted image is still compressing", as
   const promptRef = { current: "Describe this screenshot" };
   const input = {
     environmentId,
+    activeProjectId: ProjectId.make("project-1"),
     composerDraftTarget: target,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),
@@ -172,6 +174,7 @@ it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async (
   const promptRef = { current: "Side chat question" };
   const input = {
     environmentId,
+    activeProjectId: ProjectId.make("project-1"),
     composerDraftTarget: target,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),
@@ -344,6 +347,7 @@ function queuedEditInput(
   const environmentId = EnvironmentId.make("stash-env");
   return {
     environmentId,
+    activeProjectId: ProjectId.make("project-1"),
     composerDraftTarget: target,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),

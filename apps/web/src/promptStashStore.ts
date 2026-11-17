@@ -1,4 +1,9 @@
-import { ComposerContextRecord, ForwardCompatibleArray } from "@t3tools/contracts";
+import {
+  ComposerContextRecord,
+  EnvironmentId,
+  ForwardCompatibleArray,
+  ProjectId,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 
@@ -20,6 +25,9 @@ export const MAX_STASH_ENTRY_ATTACHMENT_CHARS = 2_700_000;
 const StashEntrySchema = Schema.Struct({
   id: Schema.String,
   createdAt: Schema.String,
+  // Fork: scopes the entry to a project; entries without these never match a project.
+  environmentId: Schema.optionalKey(EnvironmentId),
+  projectId: Schema.optionalKey(ProjectId),
   prompt: Schema.String,
   attachments: Schema.Array(PersistedComposerImageAttachment),
   files: Schema.optionalKey(Schema.Array(PersistedComposerFileAttachment)),
@@ -51,6 +59,17 @@ function clearOrphanedPendingImages(entry: PromptStashEntry): PromptStashEntry {
       ),
     ],
   };
+}
+
+export function selectProjectStashEntries(
+  entries: ReadonlyArray<PromptStashEntry>,
+  environmentId: EnvironmentId,
+  projectId: ProjectId | null,
+): ReadonlyArray<PromptStashEntry> {
+  if (projectId === null) return [];
+  return entries.filter(
+    (entry) => entry.environmentId === environmentId && entry.projectId === projectId,
+  );
 }
 
 export function partitionStashAttachments(
@@ -178,8 +197,13 @@ export const usePromptStashStore = create<PromptStashStoreState>()((set, get) =>
   entries: [],
   stashEntry: (entry) => {
     const currentEntries = latestEntries(get().entries);
+    // Fork: the cap is per project, so one project's stash never fills another's.
+    const sameProjectCount = currentEntries.filter(
+      (candidate) =>
+        candidate.environmentId === entry.environmentId && candidate.projectId === entry.projectId,
+    ).length;
     // Never discard a stashed prompt to make room; the user decides what to remove.
-    if (currentEntries.length >= MAX_STASH_ENTRIES) {
+    if (sameProjectCount >= MAX_STASH_ENTRIES) {
       return { full: true, written: false, durable: false };
     }
     const nextEntries = [entry, ...currentEntries];
