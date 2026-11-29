@@ -18,6 +18,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
+import { ThinkingDotsIcon } from "../../fork/ThinkingDotsIcon";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -530,7 +531,12 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
       dir={textDirection(label)}
       iconName={row.label === undefined ? "brain" : "bot"}
       iconNode={
-        providerStarting === null ? undefined : (
+        // Fork: dot-matrix loader in place of the brain.
+        providerStarting === null ? (
+          row.label === undefined ? (
+            <ThinkingDotsIcon />
+          ) : undefined
+        ) : (
           <ProviderStartingIcon
             environmentId={ctx.activeThreadEnvironmentId ?? null}
             instanceId={providerStarting.instanceId}
