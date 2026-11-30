@@ -1,0 +1,14 @@
+/* Plays once when the section empties, then nothing moves. The delay keeps a
+   section that is only empty for a moment from flashing the skyline. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-skyline-step] {
+    animation: idle-skyline-in 160ms ease-out backwards;
+    animation-delay: calc(300ms + var(--step) * 30ms);
+  }
+}
+
+@keyframes idle-skyline-in {
+  from {
+    opacity: 0;
+  }
+}
