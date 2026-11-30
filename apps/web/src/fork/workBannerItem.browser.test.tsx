@@ -36,3 +36,41 @@ it("keeps Details and Stop working on the composer", async () => {
   await screen.getByRole("button", { name: "Details", exact: true }).click();
   await expect.element(page.getByRole("dialog")).toBeVisible();
 });
+
+it.each([1000, 340])("keeps a long command and its actions on one line at %ipx", async (width) => {
+  const item = backgroundWorkNowItem({
+    environmentId: EnvironmentId.make("test"),
+    threadId: ThreadId.make("thread"),
+    tasks: [
+      {
+        taskId: "command",
+        kind: "command",
+        description: "cd ~/code/t3code && export CI=true && ".repeat(8),
+        awaited: true,
+      },
+    ],
+    turnItems: [],
+    stopDisabled: false,
+    stopping: false,
+    onStop: async () => undefined,
+    onOpenThread: () => undefined,
+  });
+  await using screen = await render(
+    <div style={{ width }} data-testid="frame">
+      <ComposerBannerStack items={[workBannerItem(item!)]} />
+    </div>,
+  );
+  const title = screen
+    .getByText(/^Waiting · cd/)
+    .element()
+    .getBoundingClientRect();
+  const stop = screen.getByRole("button", { name: "Stop", exact: true });
+  await expect.element(stop).toBeVisible();
+  const stopBox = stop.element().getBoundingClientRect();
+  expect(stopBox.top).toBeLessThan(title.bottom);
+  expect(stopBox.bottom).toBeGreaterThan(title.top);
+  expect(stopBox.left).toBeGreaterThanOrEqual(title.right);
+  expect(stopBox.right).toBeLessThanOrEqual(
+    screen.getByTestId("frame").element().getBoundingClientRect().right,
+  );
+});

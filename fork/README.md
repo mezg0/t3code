@@ -229,7 +229,8 @@ Decisions the CSS records, so nobody re-litigates them:
   differ from it are saved.
 - **Background work sits on the composer** (`apps/web/src/fork/workBannerItem.tsx`): the Waiting /
   Running line for commands, monitors and subagents is a notice attached to the composer, not a line
-  at the end of the timeline where upstream put it. It stays in the timeline while a question
+  at the end of the timeline where upstream put it. It is one line: a long
+  command truncates so the time, Details and Stop stay beside it. It stays in the timeline while a question
   replaces the composer's notices, and in threads with no composer.
 - The composer placeholder is just "Ask anything" (`composerPlaceholder.ts`; a theme can't change
   text).
