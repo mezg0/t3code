@@ -1,74 +1,129 @@
-/* 12 held frames per 800ms cycle (15fps), so the icon doesn't repaint every display frame.
-   Each tier lags the apex by tier/6 of a cycle, which moves the bright band downwards. */
+/* 10 held frames per 700ms cycle (14fps), so the icon doesn't repaint every display frame.
+   Each ring has its own keyframes, so all nine dots change on the same frame. */
 [data-thinking-dots] circle {
   fill: currentColor;
-  animation: thinking-dots-shelf 800ms step-end infinite;
-  animation-delay: calc((var(--thinking-dots-tier) / 6 - 1) * 800ms);
+  animation: thinking-dots-ring-0 700ms step-end infinite;
   animation-play-state: var(--visible-animation-state, paused);
 }
 
-[data-thinking-dots] circle[data-core] {
-  animation-name: thinking-dots-core;
+[data-thinking-dots] circle[data-ring="1"] {
+  animation-name: thinking-dots-ring-1;
+}
+
+[data-thinking-dots] circle[data-ring="2"] {
+  animation-name: thinking-dots-ring-2;
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   [data-thinking-dots] circle {
     animation: none;
-    opacity: 0.75;
+    opacity: 0.88;
+  }
+
+  [data-thinking-dots] circle[data-ring="1"] {
+    opacity: 0.47;
+  }
+
+  [data-thinking-dots] circle[data-ring="2"] {
+    opacity: 0.2;
   }
 }
 
-@keyframes thinking-dots-shelf {
+@keyframes thinking-dots-ring-0 {
   0% {
-    opacity: 0.96;
+    opacity: 0.06;
   }
-  8.333% {
-    opacity: 0.95;
+  10% {
+    opacity: 0.38;
   }
-  16.667% {
+  20% {
+    opacity: 0.83;
+  }
+  30% {
+    opacity: 1;
+  }
+  40% {
     opacity: 0.75;
   }
-  25% {
-    opacity: 0.42;
+  50% {
+    opacity: 0.28;
   }
-  33.333% {
-    opacity: 0.22;
+  60% {
+    opacity: 0.19;
   }
-  75% {
-    opacity: 0.42;
+  70% {
+    opacity: 0.15;
   }
-  83.333% {
-    opacity: 0.75;
+  80% {
+    opacity: 0.09;
   }
-  91.667% {
-    opacity: 0.95;
+  90% {
+    opacity: 0.04;
   }
 }
 
-/* The centre dot never drops below the middle level. */
-@keyframes thinking-dots-core {
+@keyframes thinking-dots-ring-1 {
   0% {
-    opacity: 0.96;
+    opacity: 0.05;
   }
-  8.333% {
-    opacity: 0.95;
+  10% {
+    opacity: 0.04;
   }
-  16.667% {
-    opacity: 0.75;
+  20% {
+    opacity: 0.23;
   }
-  25% {
-    opacity: 0.52;
+  30% {
+    opacity: 0.69;
   }
-  33.333% {
-    opacity: 0.45;
+  40% {
+    opacity: 0.98;
   }
-  75% {
-    opacity: 0.52;
+  50% {
+    opacity: 0.89;
   }
-  83.333% {
-    opacity: 0.75;
+  60% {
+    opacity: 0.41;
   }
-  91.667% {
-    opacity: 0.95;
+  70% {
+    opacity: 0.19;
+  }
+  80% {
+    opacity: 0.17;
+  }
+  90% {
+    opacity: 0.11;
+  }
+}
+
+@keyframes thinking-dots-ring-2 {
+  0% {
+    opacity: 0.13;
+  }
+  10% {
+    opacity: 0.07;
+  }
+  20% {
+    opacity: 0.04;
+  }
+  30% {
+    opacity: 0.13;
+  }
+  40% {
+    opacity: 0.53;
+  }
+  50% {
+    opacity: 0.92;
+  }
+  60% {
+    opacity: 0.98;
+  }
+  70% {
+    opacity: 0.59;
+  }
+  80% {
+    opacity: 0.21;
+  }
+  90% {
+    opacity: 0.18;
   }
 }
