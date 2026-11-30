@@ -223,8 +223,11 @@ Decisions the CSS records, so nobody re-litigates them:
   drag projection reserves for a boundary label, so nothing moves there on pickup. While dragging,
   upstream's "Active" label marks the drop area.
 - **A dithered night skyline fills the active section when it's empty**
-  (`apps/web/src/fork/SidebarIdleEmptyState.tsx`): a static Bayer-dither path in the theme's muted
-  colour whose windows light up on hover. A sleeping cat was tried first and Brandon didn't want it.
+  (`apps/web/src/fork/SidebarIdleEmptyState.tsx`): a Bayer dither in the theme's muted
+  colour. It builds up once from the water when the section empties (after 300ms, so a brief gap
+  doesn't flash it), then stays still. No hover effect: windows lighting up on hover shipped and
+  strobed as the pointer crossed the sidebar. A sleeping cat was tried first and Brandon didn't
+  want it.
   Upstream's own empty states (no threads, scoped project) win, and it hides while dragging but
   keeps its space, which the drag projection measures.
 - **No sidebar row motion.** Upstream's slide/fade when rows reorder, appear or leave (and the
