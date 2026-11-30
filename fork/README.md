@@ -227,6 +227,10 @@ Decisions the CSS records, so nobody re-litigates them:
   The header toggle opens it per thread. Upstream starts it open; the default lives in
   `DEFAULT_THREAD_PANEL_VISIBILITY` in `apps/web/src/rightPanelStore.ts`, and only threads that
   differ from it are saved.
+- **Background work sits on the composer** (`apps/web/src/fork/workBannerItem.tsx`): the Waiting /
+  Running line for commands, monitors and subagents is a notice attached to the composer, not a line
+  at the end of the timeline where upstream put it. It stays in the timeline while a question
+  replaces the composer's notices, and in threads with no composer.
 - The composer placeholder is just "Ask anything" (`composerPlaceholder.ts`; a theme can't change
   text).
 - **Prompt stashes are per project** (per environment and project). Entries with no project are
@@ -235,8 +239,8 @@ Decisions the CSS records, so nobody re-litigates them:
 - **Key points were tried and cut.** A cheap model picking out what not to miss in a long reply
   shipped twice, first as in-place highlights and then as a card under the reply, and Brandon
   didn't find either useful. Don't bring it back without asking.
-- **The fork is only the section labels, no row motion, the hidden details card, the placeholder
-  and per-project stashes.** On 2026-10-25 everything
+- **The fork is only the section labels, no row motion, the hidden details card, background work
+  on the composer, the placeholder and per-project stashes.** On 2026-10-25 everything
   else was dropped (thread tags, project groups and their shortcuts, the project filter shortcut,
   launched-thread nesting, the Overview removal and the sidebar update button), because upstream
   covers enough of it; on 2026-11-17 the one-line rows and inset panel moved to the theme, and the
