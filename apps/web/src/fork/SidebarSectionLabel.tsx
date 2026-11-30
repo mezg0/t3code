@@ -1,7 +1,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import { cn } from "../lib/utils";
 
-/** The resting label for the Pinned and Active sections, styled and collapsed
+/** The resting label for the Pinned section, styled and collapsed
  * like the shelf headers below them. It keeps the drag boundary's class, which
  * the collision detection measures, without that class's pickup reveal animation. */
 export function SidebarSectionLabel(props: {
