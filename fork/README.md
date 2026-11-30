@@ -214,12 +214,19 @@ Decisions the CSS records, so nobody re-litigates them:
 
 ## Design decisions (fork code)
 
-- **Every section has a label.** Pinned (when it has threads) and Idle (the active section,
-  renamed so it doesn't read like Working) show a label and count at rest, like the Snoozed and
-  Settled shelves (`apps/web/src/fork/SidebarSectionLabel.tsx`). Each fills the 24px the drag
-  projection reserves for a boundary label, so nothing moves on pickup. Clicking a label collapses
-  its section (open by default, remembered in local storage); a collapsed section still shows the
-  open thread and still accepts drops.
+- **Pinned has a label; the active threads don't.** Pinned (when it has threads) shows a label and
+  count at rest, like the Snoozed and Settled shelves (`apps/web/src/fork/SidebarSectionLabel.tsx`).
+  Clicking it collapses the section (open by default, remembered in local storage); collapsed, it
+  still shows the open thread and still accepts drops. Active threads are always visible: they had
+  a collapsible "Idle" label until 2026-11-30, when Brandon dropped it. A hairline separates them
+  from Pinned, because the theme hides the pin icons. Label and hairline each fill the 24px the
+  drag projection reserves for a boundary label, so nothing moves there on pickup. While dragging,
+  upstream's "Active" label marks the drop area.
+- **A dithered night skyline fills the active section when it's empty**
+  (`apps/web/src/fork/SidebarIdleEmptyState.tsx`): a static Bayer-dither path in the theme's muted
+  colour whose windows light up on hover. A sleeping cat was tried first and Brandon didn't want it.
+  Upstream's own empty states (no threads, scoped project) win, and it hides while dragging but
+  keeps its space, which the drag projection measures.
 - **No sidebar row motion.** Upstream's slide/fade when rows reorder, appear or leave (and the
   glide after a drag-drop) is switched off in `Sidebar.tsx`; rows snap into place. It runs in
   JavaScript, so CSS can't turn it off.
@@ -240,7 +247,7 @@ Decisions the CSS records, so nobody re-litigates them:
 - **Key points were tried and cut.** A cheap model picking out what not to miss in a long reply
   shipped twice, first as in-place highlights and then as a card under the reply, and Brandon
   didn't find either useful. Don't bring it back without asking.
-- **The fork is only the section labels, no row motion, the hidden details card, background work
+- **The fork is only the Pinned label, the idle skyline, no row motion, the hidden details card, background work
   on the composer, the placeholder and per-project stashes.** On 2026-10-25 everything
   else was dropped (thread tags, project groups and their shortcuts, the project filter shortcut,
   launched-thread nesting, the Overview removal and the sidebar update button), because upstream
