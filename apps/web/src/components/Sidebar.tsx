@@ -296,6 +296,7 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+import { SidebarIdleEmptyState } from "../fork/SidebarIdleEmptyState";
 
 function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
@@ -359,9 +360,8 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 
-// Fork: Pinned and Active collapse like the shelves, and start open.
+// Fork: Pinned collapses like the shelves, and starts open.
 const PINNED_SECTION_EXPANDED_KEY = "t3code:fork:sidebar:pinned-expanded";
-const ACTIVE_SECTION_EXPANDED_KEY = "t3code:fork:sidebar:active-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -502,11 +502,6 @@ function useSidebarThreads(input: {
     true,
     Schema.Boolean,
   );
-  const [activeSectionExpanded, setActiveSectionExpanded] = useLocalStorage(
-    ACTIVE_SECTION_EXPANDED_KEY,
-    true,
-    Schema.Boolean,
-  );
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
@@ -570,17 +565,10 @@ function useSidebarThreads(input: {
   const visiblePinnedThreads = pinnedSectionExpanded
     ? pinnedThreads
     : routeThreadOnly(pinnedThreads, routeRowThreadKey);
-  const visibleActiveThreads = activeSectionExpanded
-    ? activeThreads
-    : routeThreadOnly(activeThreads, routeRowThreadKey);
   const projectFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(
-          folderGroups,
-          visibleActiveThreads,
-          (group) => activeSectionExpanded && keepEmpty(group),
-        ).map((folder) => {
+      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
           const collapsed = !resolveProjectExpanded(
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
@@ -607,7 +595,7 @@ function useSidebarThreads(input: {
   const orderedThreads = [
     ...visiblePinnedThreads,
     ...(projectFolders === null
-      ? visibleActiveThreads
+      ? activeThreads
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
@@ -651,10 +639,7 @@ function useSidebarThreads(input: {
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     pinnedSectionExpanded,
     togglePinnedSection: () => setPinnedSectionExpanded((value) => !value),
-    activeSectionExpanded,
-    toggleActiveSection: () => setActiveSectionExpanded((value) => !value),
     visiblePinnedThreads,
-    visibleActiveThreads,
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -1425,10 +1410,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleWorkingShelf,
     pinnedSectionExpanded,
     togglePinnedSection,
-    activeSectionExpanded,
-    toggleActiveSection,
     visiblePinnedThreads,
-    visibleActiveThreads,
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
@@ -2113,7 +2095,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const pinnedRows = rowsOf(visiblePinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
-    const activeRows = rowsOf(visibleActiveThreads, "active");
+    const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
     if (workingThreads.length > 0) {
@@ -3763,6 +3745,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         />
                       );
                     };
+                    // Fork: the scoped and first-run empty states above already cover their cases.
+                    const showIdleEmptyState =
+                      activeThreads.length === 0 &&
+                      (projectFolders?.length ?? 0) === 0 &&
+                      (pinnedThreads.length + workingThreads.length + snoozedThreads.length > 0 ||
+                        scopedProjectGroups.length === 0);
                     const from = isContextDrag ? null : (dragState?.activeSection ?? null);
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
@@ -3865,13 +3853,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarDragBoundary
                               key="pinned-divider"
                               marker="pinned-divider"
-                              label={gt({ context: "sidebar section" })`Idle`}
+                              label={gt({ context: "sidebar section" })`Active`}
                               visible={from !== null}
-                              rest={{
-                                count: activeThreads.length,
-                                expanded: activeSectionExpanded,
-                                onToggle: toggleActiveSection,
-                              }}
+                              separated={
+                                pinnedThreads.length > 0 &&
+                                (activeThreads.length > 0 || (projectFolders?.length ?? 0) > 0)
+                              }
                               isDropTarget={dragTargetSection === "active"}
                             />,
                           );
@@ -3881,7 +3868,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionPlaceholder
                               key="active-placeholder"
                               marker="active-placeholder"
-                              label={gt({ context: "sidebar section" })`Idle`}
+                              label={gt({ context: "sidebar section" })`Active`}
                               showHint={
                                 from !== null &&
                                 (activeThreads.length === 0 ||
@@ -3893,6 +3880,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               isDropTarget={dragTargetSection === "active"}
                             />,
                           );
+                          if (showIdleEmptyState) {
+                            items.push(
+                              <SidebarIdleEmptyState key="idle-empty" hidden={from !== null} />,
+                            );
+                          }
                           break;
                         case "working-header":
                           items.push(
