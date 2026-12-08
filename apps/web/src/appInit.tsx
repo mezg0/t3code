@@ -42,6 +42,7 @@ import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
 import { registerBrandonTheme } from "./fork/brandonTheme";
+import { applyBrandonCss } from "./fork/brandonCss";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -284,8 +285,9 @@ export function startAppServices(): AppRouter {
   appAtomRegistry.subscribe(primaryRelayTracingAllowedAtom, setServerRelayTelemetry, {
     immediate: true,
   });
-  // Fork: install (and on the first launch, select) the brandon theme.
+  // Fork: install (and on the first launch, select) the brandon theme, and apply the fork's CSS.
   registerBrandonTheme();
+  applyBrandonCss();
   startEnvironmentThemeRepaint();
   startThemeBackground();
   startBrowserChromeThemeSync(router);

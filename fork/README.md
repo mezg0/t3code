@@ -21,8 +21,9 @@ Everything lives on **Hermes**, Brandon's MacBook Air:
 The frontend talks to both the desktop app and the server, so the fork is based on the tag of the
 Nightly installed on Hermes (`v<CFBundleShortVersionString>`). See "Updates".
 
-**Look and feel goes in `apps/web/src/fork/brandon-theme.json`; behaviour goes in code.** Anything
-CSS can do belongs in the theme file. Both ship in the same build.
+**Everything is in the fork:** colours in `apps/web/src/fork/brandon-theme.json`, layout and styling
+in `apps/web/src/fork/brandon.css`, behaviour in code. Anything CSS can do belongs in
+`brandon.css`. All of it ships in the same build.
 
 ## Repository layout
 
@@ -86,8 +87,8 @@ For back-and-forth design work, run Vite from the worktree and point the app at 
    Vite, no backend, so it never touches `~/.t3/userdata`. Never start a dev server against that
    folder.
 2. Send Brandon the exact **Local** URL Vite prints. He opens View → Use Custom Frontend…, pastes
-   it and chooses Trust and Use. React and CSS edits, including to `brandon-theme.json`, then show
-   up in his window as you save.
+   it and chooses Trust and Use. React and CSS edits, including to `brandon.css`, then show up in
+   his window as you save.
 3. The window uses the desktop app's real connections, so it shows **live** threads: snooze,
    settle and send act on real data.
 4. When you're done, land the change and run `fork/build.sh` as above, ask Brandon to switch View →
@@ -126,16 +127,24 @@ To fix it (an agent on Hermes, in `~/code/t3code`):
    `T3FORK_SKIP_TESTS=1 fork/build.sh` gets a build out.
 4. Tell Brandon which conflicts or failures you fixed.
 
-## Look and feel: `brandon-theme.json`
+## Look and feel: `brandon.css` and `brandon-theme.json`
 
-`apps/web/src/fork/brandon-theme.json` is a standard theme file (the same format Settings →
-Appearance imports and exports): Brandon's Tokyo Night Deep palette plus custom CSS. It is the only
-copy. `apps/web/src/fork/brandonTheme.ts` installs it into the app's theme library on startup as
-"Tokyo Night Deep · Stock rows" (id `brandon-fork`), and replaces the installed copy in place
-whenever a build changes the file. It selects the theme only on the first launch that installs it,
-so choosing another theme in Settings sticks; that's the escape hatch if a CSS rule ever breaks
-something. Edits made in the theme editor last until a build changes the file, so make lasting
-changes in the repo.
+- **`brandon.css`** is Brandon's layout and styling CSS. `apps/web/src/fork/brandonCss.ts` applies
+  it at startup whatever theme is selected. It goes in an adopted stylesheet after the page's own
+  CSS and after the theme's, so its rules win the same way a theme's custom CSS does. It reads
+  theme variables only (`--foreground`, `--background` and so on), so it suits any palette. Keep
+  it free of `url()` and `@import`. Under `vp run dev:web`, edits to it apply without a reload.
+- **`brandon-theme.json`** holds the colours only: Brandon's Tokyo Night Deep palette, in the
+  format Settings → Appearance imports and exports. `apps/web/src/fork/brandonTheme.ts` installs it
+  into the app's theme library on startup as "Tokyo Night Deep" (id `brandon-fork`), and replaces
+  the installed copy in place whenever a build changes the file. It selects the theme only on the
+  first launch that installs it, so choosing another theme in Settings sticks. Edits made in the
+  theme editor last until a build changes the file, so make lasting changes in the repo.
+- Switching themes only changes the colours. If a rule in `brandon.css` ever breaks something
+  after an update, fix or revert it and rebuild; View → Restore Bundled Frontend gets a stock
+  window in the meantime.
+- Don't put CSS in a theme again (Settings or Zeus's environment themes). One place keeps it
+  simple.
 
 Decisions the CSS records, so nobody re-litigates them:
 
@@ -157,7 +166,7 @@ Decisions the CSS records, so nobody re-litigates them:
 - Thread groups use the sidebar's own text colour for the open thread's group heading and its
   connector lines, not upstream's teal accent.
 - The rules rely on upstream's markup and some class names, so a Nightly can break them. If the
-  window looks wrong after an update, fix the theme file, not fork code.
+  window looks wrong after an update, fix `brandon.css` rather than editing upstream components.
 
 ## Design decisions (fork code)
 
@@ -193,17 +202,19 @@ Decisions the CSS records, so nobody re-litigates them:
   didn't find either useful. Don't bring it back without asking.
 - **The thinking indicator is a 3×3 dot-matrix ripple** (`apps/web/src/fork/ThinkingDotsIcon.tsx`)
   in place of upstream's brain icon, one loop every 1.2s.
-- **The theme ships with the frontend** (`apps/web/src/fork/brandonTheme.ts`, hooked in from
-  `startAppServices` in `apps/web/src/appInit.tsx`; see above).
+- **The CSS and colours ship with the frontend** (`brandonCss.ts` and `brandonTheme.ts`, hooked
+  in from `startAppServices` in `apps/web/src/appInit.tsx`; see above). Until 2026-12-08 the CSS
+  lived in an environment theme on Zeus and had to be imported on Hermes by hand.
 - **Per-tab browser zoom was dropped on 2026-12-08.** It was desktop code
   (`apps/desktop/src/preview/Manager.ts`), which a custom frontend can't carry. Until then the fork
   shipped as its own desktop app, "T3 Code (Brandon)".
 - **The fork is only the idle skyline, no row motion, the hidden details card, background work
-  on the composer, the thinking loader, the placeholder, per-project stashes and the theme.** On
+  on the composer, the thinking loader, the placeholder, per-project stashes, the CSS and the
+  colours.** On
   2026-10-25 everything else was dropped (thread tags, project groups and their shortcuts, the
   project filter shortcut, launched-thread nesting, the Overview removal and the sidebar update
   button), because upstream covers enough of it; on 2026-11-17 the row and panel styling moved to
-  the theme, and the Subagents tab was dropped. Old stacks are on `origin/brandon-backup-20261025`
+  CSS, and the Subagents tab was dropped. Old stacks are on `origin/brandon-backup-20261025`
   and `origin/brandon-backup-20261117`.
 - The "No project" icon is a project setting (Project settings → Project icon), not code. Brandon
   chose `message-circle` in gray.
