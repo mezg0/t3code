@@ -53,7 +53,8 @@ describe("registerBrandonTheme", () => {
     expect(storedThemes().map((theme) => theme.id)).toEqual(["mine", BRANDON_THEME_ID]);
     const installed = getCustomThemes().find((theme) => theme.id === BRANDON_THEME_ID);
     expect(installed?.label).toBe(brandonThemeFile.name);
-    expect(installed?.css).toBe(brandonThemeFile.css);
+    // Colours only: the layout CSS is always on (brandonCss.ts), not part of the theme.
+    expect(installed?.css).toBeUndefined();
     expect(setTheme).toHaveBeenCalledExactlyOnceWith(BRANDON_THEME_ID);
   });
 
@@ -81,7 +82,13 @@ describe("registerBrandonTheme", () => {
     stored.set(
       CUSTOM_THEMES_STORAGE_KEY,
       JSON.stringify([
-        { id: BRANDON_THEME_ID, label: "Old", appearance: "dark", colors: { canvas: "#000000" } },
+        {
+          id: BRANDON_THEME_ID,
+          label: "Old",
+          appearance: "dark",
+          colors: { canvas: "#000000" },
+          css: ".old { color: red; }",
+        },
         { id: "mine", label: "Mine", appearance: "dark", colors: { canvas: "#101010" } },
       ]),
     );
@@ -92,7 +99,7 @@ describe("registerBrandonTheme", () => {
     const themes = storedThemes();
     expect(themes.map((theme) => theme.id)).toEqual([BRANDON_THEME_ID, "mine"]);
     expect(themes[0]?.label).toBe(brandonThemeFile.name);
-    expect(themes[0]?.css).toBe(brandonThemeFile.css);
+    expect(themes[0]?.css).toBeUndefined();
   });
 
   it("installs it again if it was deleted, without selecting it", () => {

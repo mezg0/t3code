@@ -1,0 +1,302 @@
+/* Brandon: one consistency pass over the chat window. Three text levels, one
+   radius scale (16px floating surfaces, 8px panel and rows, 5px chips), three type sizes (11.5,
+   13 and 15px at the default setting) and quieter secondary controls. Sizes are in rem so they follow the interface font size setting. */
+:root {
+  --fork-text-2: color-mix(in srgb, var(--foreground) 80%, var(--background));
+  --fork-text-3: var(--muted-foreground);
+  --fork-hairline: color-mix(in srgb, var(--foreground) 9%, transparent);
+  /* Two fills: resting fields, and selected or "on" things. */
+  --fork-fill-1: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --fork-fill-2: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+/* Surfaces. */
+/* The composer keeps upstream's 16px radius: its outline and glass backdrop are
+   separate layers drawn at that radius, and a different surface radius shows
+   as a mismatched corner. */
+[data-chat-composer-surface] {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+}
+
+/* Class hooks, not child positions: a user message can have a steer marker,
+   attribution or media ahead of its bubble. */
+[data-user-message-bubble] {
+  padding: 0.5rem 0.875rem;
+  background: var(--fork-fill-2);
+}
+
+/* Sidebar. */
+/* No pin on pinned rows; the Pinned label says it. */
+[data-sidebar-row] :is(button[aria-label="Unpin thread"], svg[aria-label="Pinned"]) {
+  display: none;
+}
+
+/* Shelf headers match the section labels: same chevron, same count edge. */
+[data-sidebar-row^="shelf:"] svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sidebar-drag-boundary-label,
+.sidebar-drag-boundary-label *,
+[data-sidebar-row^="shelf:"],
+[data-sidebar-row^="shelf:"] * {
+  font-size: 0.71875rem !important;
+  font-weight: 500;
+  color: var(--fork-text-3) !important;
+}
+
+/* Fill only, no ring: the selected row is the one outlined-looking thing. The
+   extra 2px puts the search icon on the row icons' centre line. */
+[data-slot="sidebar-inner"] div:has(> svg.lucide-search) {
+  background: var(--fork-fill-1);
+  border-radius: 8px;
+  padding-left: 0.625rem;
+}
+
+[data-slot="sidebar-inner"] div:has(> svg.lucide-search) + div {
+  margin-right: 2px;
+}
+
+[data-slot="sidebar-footer"] {
+  padding-left: calc(var(--sidebar-content-inset) + 2px);
+}
+
+/* Section labels sit nearer their own rows than the group above. The boxes
+   keep their height (drag projection depends on it); only the text moves. */
+.sidebar-drag-boundary-label > * {
+  transform: translateY(4px);
+}
+
+/* Shelf headers are 8px taller than section labels, so they move further. */
+li:has(> [data-sidebar-row^="shelf:"]) {
+  transform: translateY(8px);
+}
+
+[data-slot="sidebar-inner"] div:has(> svg.lucide-search) input {
+  font-size: 0.8125rem;
+}
+
+[data-slot="sidebar-inner"]
+  button:is(
+    [aria-label="Filter threads by project"],
+    [aria-label="Add project"],
+    [aria-label^="New thread"]
+  ),
+[data-slot="sidebar-footer"] button {
+  color: var(--fork-text-3);
+}
+
+[data-panel-layout-controls] button:not([aria-pressed="true"]) {
+  color: var(--fork-text-3) !important;
+}
+
+[data-slot="sidebar-inner"] div:has(> svg.lucide-search),
+[data-slot="sidebar-inner"] div:has(> svg.lucide-search) input::placeholder,
+[data-sidebar-row$=":more"] {
+  color: var(--fork-text-3);
+}
+
+[data-slot="sidebar-inner"]
+  button:is(
+    [aria-label="Filter threads by project"],
+    [aria-label="Add project"],
+    [aria-label^="New thread"]
+  )
+  svg,
+[data-slot="sidebar-footer"] svg,
+[data-panel-layout-controls] svg {
+  width: 15px;
+  height: 15px;
+  /* Upstream gives these glyphs a darker colour of their own. */
+  color: inherit;
+}
+
+[data-slot="sidebar-footer"] button[aria-label^="Update"] {
+  background: none;
+}
+
+/* Header. */
+[data-chat-header] [data-slot="workspace-breadcrumb-text"] {
+  font-size: 0.8125rem;
+}
+
+/* Conversation: body text one step below bold lead-ins and your own messages. */
+.chat-markdown {
+  color: var(--fork-text-2) !important;
+  font-size: 0.9375rem !important;
+  line-height: 1.62 !important;
+}
+
+.chat-markdown :is(strong, h1, h2, h3, h4),
+[data-message-role="user"] .chat-markdown {
+  color: var(--foreground) !important;
+}
+
+.chat-markdown :not(pre) > code {
+  border: 0 !important;
+  border-radius: 5px !important;
+  padding: 1.5px 5px !important;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent) !important;
+  color: var(--foreground) !important;
+}
+
+/* File link glyphs are solid shapes; smaller and in the link colour they stop
+   outweighing the text. */
+.chat-markdown a svg[data-pierre-icon] {
+  width: 0.8em;
+  height: 0.8em;
+  color: currentColor !important;
+}
+
+/* Web links and file links share the theme's accent. */
+.chat-markdown a[href] {
+  color: var(--primary) !important;
+}
+
+.chat-markdown blockquote {
+  border-left-width: 2px !important;
+  border-color: var(--fork-hairline) !important;
+}
+
+/* Near-equal space above and below a user message. Both neighbours reserve a
+   hidden hover row, so only the rows' own bottom padding is trimmed; grouped
+   messages (pb-1) keep theirs. */
+[data-message-role="assistant"].pb-4 {
+  padding-bottom: 0;
+}
+
+[data-message-role="user"].pb-4 {
+  padding-bottom: 0.25rem;
+}
+
+[data-timeline-row-kind="turn-fold"] button {
+  padding-left: 0;
+  font-size: 0.8125rem;
+  color: var(--fork-text-3);
+}
+
+/* Assistant text, work folds and the composer share one left edge. */
+[data-message-role="assistant"] > div {
+  padding-inline: 0;
+}
+
+/* Composer footer: the model and mode labels take one quiet weight. Only the
+   labels are targeted: a blanket rule also restyled the provider icon's tiny
+   instance badge. */
+[data-chat-composer-controls="footer"]
+  :is([data-chat-provider-model-picker-label], [data-composer-control-label]),
+[data-chat-composer-controls="footer"]
+  :is([data-chat-provider-model-picker-label], [data-composer-control-label])
+  * {
+  font-weight: 400;
+  font-size: 0.8125rem;
+}
+
+[data-chat-composer-controls="footer"] button {
+  color: var(--fork-text-2);
+}
+
+/* The compact toggle keeps a faint fill when on, but stays quieter than send. */
+[data-chat-composer-compact-send] button[aria-pressed] {
+  font-weight: 400;
+  font-size: 0.8125rem;
+  color: var(--fork-text-2);
+}
+
+[data-chat-composer-compact-send] button[aria-pressed="true"]:not(:hover) {
+  background: var(--fork-fill-2);
+}
+
+[data-chat-composer-compact-send] button[aria-pressed] .text-muted-foreground {
+  font-size: 0.71875rem;
+  color: var(--fork-text-3);
+}
+
+/* One resting line instead of two. */
+.composer-tiptap {
+  min-height: calc(1lh + 1rem);
+}
+
+/* The conversation scrollbar shows only while the pointer is over it. */
+.messages-timeline-scroll {
+  scrollbar-color: transparent transparent !important;
+}
+
+.messages-timeline-scroll:hover {
+  scrollbar-color: var(--fork-hairline) transparent !important;
+}
+
+/* No rule under a folded turn; the muted text separates it enough. */
+[data-timeline-row-kind="turn-fold"] > div {
+  border-bottom-width: 0 !important;
+  padding-bottom: 0.25rem !important;
+}
+
+/* The minimap's tick rail stays out of sight until its edge is hovered. */
+[data-testid="timeline-minimap"] {
+  opacity: 0 !important;
+  transition: opacity 150ms;
+}
+
+[data-testid="timeline-minimap"]:is(:hover, :focus-within) {
+  opacity: 1 !important;
+}
+
+/* No wordmark. The link keeps its left margin, so the history arrows and the
+   environment pill still clear the window controls and the sidebar toggle. */
+a[aria-label="T3 Code home"] {
+  width: 0 !important;
+  visibility: hidden;
+}
+
+/* Inset conversation panel on the sidebar's surface. */
+@media (min-width: 48rem) {
+  div:has(> main[data-slot="sidebar-inset"]) {
+    background: var(--sidebar);
+  }
+
+  [data-slot="sidebar"][data-side="left"] [data-slot="sidebar-container"] {
+    border-width: 0 !important;
+  }
+
+  /* The grain overlay brightens the sidebar a shade above the window. */
+  [data-slot="sidebar"][data-side="left"] [data-slot="sidebar-inner"] {
+    background-image: none !important;
+  }
+
+  [data-slot="sidebar"] ~ main[data-slot="sidebar-inset"] {
+    height: auto !important;
+    margin: 0.5rem 0.5rem 0.5rem 0;
+    border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
+    /* Concentric with the macOS window: its ~16px corner less the 8px gap. */
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+
+  [data-slot="sidebar"][data-state="collapsed"] ~ main[data-slot="sidebar-inset"] {
+    margin-left: 0.5rem;
+  }
+
+  /* The header's contents stay on the window controls' line, level with the sidebar toggle,
+     instead of dropping by the panel's margin and border; the header keeps its height. */
+  main[data-slot="sidebar-inset"] [data-chat-header] {
+    padding-bottom: calc(1rem + 2px);
+  }
+
+  /* The panel toggles are fixed to the window corner; move them in by the margin and border. */
+  main[data-slot="sidebar-inset"] [data-workspace-titlebar-controls] {
+    right: calc(var(--workspace-controls-right) + 0.5rem + 1px);
+  }
+
+  /* The built-in browser is a fixed layer the panel's corner does not clip. */
+  [data-preview-viewport] {
+    border-bottom-right-radius: 7px;
+  }
+}
+
+/* Thread groups: the open thread's group heading and its connector lines use the sidebar's own
+   text colour, not upstream's teal accent. */
+:root:root {
+  --thread-group: var(--sidebar-foreground);
+}

@@ -1,5 +1,5 @@
-// Fork: the brandon theme ships with the frontend. `brandon-theme.json` is its one source of
-// truth; each build installs it into the ordinary theme library (Settings → Appearance), and
+// Fork: the brandon theme (colours only) ships with the frontend. `brandon-theme.json` is its one
+// source of truth; each build installs it into the ordinary theme library (Settings → Appearance), and
 // replaces the installed copy in place whenever the file changes. It is selected once, on the
 // first launch that installs it, so picking another theme afterwards sticks.
 import { setTheme } from "../hooks/useTheme";
