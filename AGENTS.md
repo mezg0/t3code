@@ -1,7 +1,7 @@
 # T3 Code
 
-> **Fork:** this checkout is Brandon's fork (branch `brandon`). Before changing anything, read
-> `fork/README.md` for how the fork is built, shipped to Hermes and kept on Zeus's Nightly.
+> **Fork:** this checkout is Brandon's fork (branch `brandon`), built and loaded on Hermes. Before
+> changing anything, read `fork/README.md` for how to change, build and update it.
 
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
