@@ -6,8 +6,8 @@ may ask you to fix or change things directly.
 
 ## On `sync`
 
-1. Run `fork/sync.sh` as a background command and wait for it. It takes 3–5 minutes when it builds
-   and seconds when the build is already current.
+1. Run `fork/sync.sh` as a background command and wait for it. It takes a few minutes when it builds
+   the web frontend and seconds when the build is already current. Hermes pulls the result itself.
 2. If it succeeds, reply in one or two lines: the build ID, or "already up to date".
 3. If it fails, `~/t3-fork-builds/status.json` has the reason and the log path. Fix it:
    - **Rebase conflicts.** The script aborts the rebase and resets to `origin/brandon`. Redo it by

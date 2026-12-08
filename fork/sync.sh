@@ -1,16 +1,17 @@
 #!/bin/bash
 # Keeps the `brandon` branch rebased onto the T3 Code nightly that Zeus runs,
-# verifies it, and builds "T3 Code (Brandon)" for Hermes to pull.
+# verifies it, and builds the fork's web frontend for Hermes to pull.
 #
 # origin/brandon is the source of truth for the fork's commits. Each run:
 #   1. Reads the version of /Applications/T3 Code (Nightly).app on Zeus.
 #   2. Rebases origin/brandon onto upstream tag v<version>.
-#   3. Runs typecheck + web unit tests, builds an unsigned arm64 zip, and
-#      publishes it to $T3FORK_BUILDS/latest.json for Hermes.
+#   3. Runs typecheck + web unit tests, builds apps/web/dist, packs it into a
+#      tarball and publishes it to $T3FORK_BUILDS/frontend.json for Hermes.
 #   4. Force-pushes the rebased branch to origin.
-# Nothing is published unless every step succeeds. On a conflict or failed
-# check it keeps the last good build and records the failure in status.json,
-# which Hermes turns into a notification.
+# Hermes runs the official T3 Code Nightly with this build loaded through
+# View -> Use Custom Frontend. Nothing is published unless every step
+# succeeds. On a conflict or failed check it keeps the last good build and
+# records the failure in status.json, which Hermes turns into a notification.
 #
 # Usage: fork/sync.sh [--force]
 # T3FORK_SKIP_WEB_TESTS=1 skips the web unit tests for one run, for when
@@ -23,14 +24,12 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BUILDS="${T3FORK_BUILDS:-$HOME/t3-fork-builds}"
 NIGHTLY_APP="${T3FORK_NIGHTLY_APP:-/Applications/T3 Code (Nightly).app}"
 NODE_BIN="${T3FORK_NODE_BIN:-$HOME/.nvm/versions/node/v24.15.0/bin}"
-PRODUCT_NAME="T3 Code (Brandon)"
-APP_ID="com.t3tools.t3code.brandon"
 BRANCH="brandon"
 FORCE=0
 [[ "${1:-}" == "--force" ]] && FORCE=1
 
 export PATH="$NODE_BIN:$REPO/node_modules/.bin:$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-unset GITHUB_REPOSITORY T3CODE_DESKTOP_UPDATE_REPOSITORY CSC_LINK CSC_KEY_PASSWORD
+unset GITHUB_REPOSITORY T3CODE_DESKTOP_UPDATE_REPOSITORY
 
 mkdir -p "$BUILDS/logs" "$BUILDS/builds"
 if ! mkdir "$BUILDS/.sync.lock" 2>/dev/null; then
@@ -121,8 +120,8 @@ fi
   fail "Branch is not based on $TARGET_TAG after rebase"
 
 BUILD_ID="$TARGET_VERSION+$(git rev-parse --short=10 HEAD)"
-if [[ $FORCE -eq 0 && -f "$BUILDS/latest.json" ]] &&
-  [[ "$(jq -r .buildId "$BUILDS/latest.json")" == "$BUILD_ID" ]]; then
+if [[ $FORCE -eq 0 && -f "$BUILDS/frontend.json" ]] &&
+  [[ "$(jq -r .buildId "$BUILDS/frontend.json")" == "$BUILD_ID" ]]; then
   log "Already built $BUILD_ID"
   write_status ok "Up to date"
   exit 0
@@ -133,40 +132,24 @@ pnpm install --frozen-lockfile --config.confirmModulesPurge=false >/dev/null || 
 verify || fail "Typecheck/tests fail on $TARGET_TAG"
 
 OUT="$BUILDS/builds/${BUILD_ID/+/-}"
-rm -rf "$OUT"
-log "Building $PRODUCT_NAME $BUILD_ID"
-# Public T3 Connect / sign-in config, copied from the official release build.
-# Upstream CI injects these; without them the build has Connect switched off.
-# Scoped to the build so the unit tests don't see them.
-T3CODE_CLERK_PUBLISHABLE_KEY="pk_live_Y2xlcmsudDMuY29kZXMk" \
-  T3CODE_CLERK_JWT_TEMPLATE="t3-relay" \
-  T3CODE_CLERK_CLI_OAUTH_CLIENT_ID="hzxSgY2cH10sDU2r" \
-  T3CODE_RELAY_URL="https://relay.t3.codes" \
-  T3CODE_DESKTOP_PRODUCT_NAME="$PRODUCT_NAME" T3CODE_DESKTOP_APP_ID="$APP_ID" \
-  node scripts/build-desktop-artifact.ts --platform mac --target zip --arch arm64 \
-  --build-version "$TARGET_VERSION" --output-dir "$OUT" || fail "Desktop build failed"
-
-ZIP="$(find "$OUT" -maxdepth 1 -name '*.zip' | head -1)"
-[[ -n "$ZIP" ]] || fail "Build produced no zip"
-
-# Unsigned builds only carry the linker's signature on the main binary, which
-# leaves the bundle invalid. Ad-hoc sign the whole app so it launches cleanly.
-log "Ad-hoc signing"
-rm -rf "$OUT/app" && ditto -x -k "$ZIP" "$OUT/app"
-codesign --force --deep --sign - "$OUT/app/$PRODUCT_NAME.app" || fail "Ad-hoc signing failed"
-codesign --verify --deep --strict "$OUT/app/$PRODUCT_NAME.app" || fail "Signature check failed"
-rm -f "$ZIP" "$ZIP.blockmap"
-ditto -c -k --keepParent "$OUT/app/$PRODUCT_NAME.app" "$ZIP"
-rm -rf "$OUT/app"
+rm -rf "$OUT" && mkdir -p "$OUT"
+log "Building the web frontend $BUILD_ID"
+# No T3 Connect settings: the desktop app supplies its own public ones to a
+# custom frontend that has none.
+(cd apps/web && rm -rf dist && vp build) || fail "Web build failed"
+[[ -f apps/web/dist/index.html ]] || fail "Web build produced no index.html"
+TARBALL="$OUT/frontend.tar.gz"
+# Source maps are half the build and nothing on Hermes reads them.
+tar -czf "$TARBALL" --exclude '*.map' -C apps/web/dist . || fail "Could not pack the build"
 
 jq -n --arg buildId "$BUILD_ID" --arg version "$TARGET_VERSION" \
-  --arg commit "$(git rev-parse --short=10 HEAD)" --arg zip "$ZIP" \
-  --arg sha256 "$(shasum -a 256 "$ZIP" | cut -d' ' -f1)" \
+  --arg commit "$(git rev-parse --short=10 HEAD)" --arg tarball "$TARBALL" \
+  --arg sha256 "$(shasum -a 256 "$TARBALL" | cut -d' ' -f1)" \
   --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg changes "$(git log --format='- %s' "$TARGET_TAG..HEAD")" \
-  '{buildId: $buildId, version: $version, commit: $commit, zip: $zip, sha256: $sha256, builtAt: $builtAt, changes: $changes}' \
-  >"$BUILDS/latest.json.tmp"
-mv "$BUILDS/latest.json.tmp" "$BUILDS/latest.json"
+  '{buildId: $buildId, version: $version, commit: $commit, tarball: $tarball, sha256: $sha256, builtAt: $builtAt, changes: $changes}' \
+  >"$BUILDS/frontend.json.tmp"
+mv "$BUILDS/frontend.json.tmp" "$BUILDS/frontend.json"
 
 git push -q --force-with-lease origin "$BRANCH" || log "Warning: push to origin failed"
 

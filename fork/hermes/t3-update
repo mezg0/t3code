@@ -1,32 +1,38 @@
 #!/bin/bash
-# Installs "T3 Code (Brandon)" builds published by fork/sync.sh on Zeus.
+# Installs the fork's web frontend, built by fork/sync.sh on Zeus, into the
+# folder that the official T3 Code (Nightly) on Hermes loads through
+# View -> Use Custom Frontend (~/t3-frontend/current).
 #
-#   t3-update            Download the latest build if needed, then quit the
-#                        app, swap it in and reopen it.
+#   t3-update            Download the latest build if needed and install it
+#                        now. A running app reloads its window by itself.
 #   t3-update check      Download a new build into staging (runs from
 #                        launchd). Installs straight away if the app is not
 #                        running.
 #   t3-update watch      Runs under launchd: installs a staged build as soon as
 #                        the app quits, and when the app starts, checks Zeus
-#                        and restarts it into a newer build if one is ready
-#                        within LAUNCH_UPDATE_WINDOW seconds.
-#   t3-update rollback   Restore the previously installed build.
+#                        and installs a newer build if one is ready within
+#                        LAUNCH_UPDATE_WINDOW seconds.
+#   t3-update rollback   Restore the previously installed build, and skip the
+#                        one rolled back from until a newer one is published.
 #   t3-update status     Show installed, staged and latest builds.
 
 set -euo pipefail
 
 ZEUS="${T3FORK_ZEUS:-brandongomes@zeus.tail91d1cf.ts.net}"
 REMOTE_BUILDS="${T3FORK_REMOTE_BUILDS:-t3-fork-builds}"
-APP_NAME="T3 Code (Brandon)"
+APP_NAME="T3 Code (Nightly)"
 APP="/Applications/$APP_NAME.app"
+# The app remembers this exact path and watches the folder around it, so only
+# `current` is ever replaced there. Staging and the backup live in $STATE.
+CURRENT="${T3FORK_FRONTEND:-$HOME/t3-frontend}/current"
 STATE="$HOME/Library/Application Support/t3-fork"
-STAGED="$STATE/staged"
-PREVIOUS="$STATE/previous"
-# Only restart the app for an update this soon after it opens, so a slow
-# download never interrupts work already under way.
+STAGED="$STATE/frontend-staged"
+PREVIOUS="$STATE/frontend-previous"
+# Only install into a running app this soon after it opens: the window
+# reloads, and a reload later on could drop work in progress.
 LAUNCH_UPDATE_WINDOW=30
 
-mkdir -p "$STATE"
+mkdir -p "$STATE" "$(dirname "$CURRENT")"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 log() { echo "[t3-update] $*"; }
@@ -41,21 +47,22 @@ json_field() { # file field
   /usr/bin/plutil -extract "$2" raw -o - "$1" 2>/dev/null || true
 }
 
-installed_id() { cat "$STATE/installed-build" 2>/dev/null || true; }
-staged_id() { cat "$STAGED/build" 2>/dev/null || true; }
+installed_id() { cat "$CURRENT/.t3fork-build" 2>/dev/null || true; }
+staged_id() { cat "$STAGED/.t3fork-build" 2>/dev/null || true; }
+app_version() { defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null || true; }
 
 # pgrep truncates names to 16 characters and treats the parentheses as regex,
 # so match the executable path literally. No grep -q: it exits on the first
 # match, ps gets SIGPIPE, and pipefail then reports "not running".
 app_running() { ps -axo comm= | grep -F "/$APP_NAME.app/Contents/MacOS/" >/dev/null; }
 
-# Per-process temp names: the 30-minute check and the watcher can fetch at once.
+# Per-process temp names: the 5-minute check and the watcher can fetch at once.
 fetch_latest() {
-  remote "cat $REMOTE_BUILDS/latest.json" >"$STATE/latest.json.$$.tmp" || {
-    rm -f "$STATE/latest.json.$$.tmp"
+  remote "cat $REMOTE_BUILDS/frontend.json" >"$STATE/frontend.json.$$.tmp" || {
+    rm -f "$STATE/frontend.json.$$.tmp"
     return 1
   }
-  mv "$STATE/latest.json.$$.tmp" "$STATE/latest.json"
+  mv "$STATE/frontend.json.$$.tmp" "$STATE/frontend.json"
   if remote "cat $REMOTE_BUILDS/status.json" >"$STATE/status.json.$$.tmp" 2>/dev/null; then
     mv "$STATE/status.json.$$.tmp" "$STATE/status.json"
   else
@@ -70,44 +77,59 @@ report_failure() {
   at="$(json_field "$STATE/status.json" at)"
   [[ "$at" != "$(cat "$STATE/notified-failure" 2>/dev/null || true)" ]] || return 0
   echo "$at" >"$STATE/notified-failure"
-  notify "T3 Code (Brandon) build failed" "$(json_field "$STATE/status.json" message)"
+  notify "T3 fork build failed" "$(json_field "$STATE/status.json" message)"
+}
+
+# The frontend is built for the Nightly Zeus runs. Hermes's app should be the
+# same version, or the frontend may call desktop features the app lacks.
+report_version_mismatch() {
+  local built app key
+  built="$(json_field "$STATE/frontend.json" version)"
+  app="$(app_version)"
+  [[ -n "$built" && -n "$app" && "$built" != "$app" ]] || return 0
+  key="$app -> $built"
+  [[ "$key" != "$(cat "$STATE/notified-mismatch" 2>/dev/null || true)" ]] || return 0
+  echo "$key" >"$STATE/notified-mismatch"
+  notify "T3 Code versions differ" "Hermes runs $app; Zeus and the fork are on $built. Update whichever is behind."
 }
 
 stage_latest() { with_lock stage_latest_locked; }
 
 stage_latest_locked() {
-  local id zip sha tmp
-  id="$(json_field "$STATE/latest.json" buildId)"
+  local id tarball sha tmp
+  id="$(json_field "$STATE/frontend.json" buildId)"
   [[ -n "$id" ]] || { log "No build published yet"; return 1; }
   if [[ "$id" == "$(installed_id)" || "$id" == "$(staged_id)" ]]; then
     [[ -t 1 ]] && log "Already have $id"
     return 0
   fi
-  zip="$(json_field "$STATE/latest.json" zip)"
-  sha="$(json_field "$STATE/latest.json" sha256)"
+  if [[ "$id" == "$(cat "$STATE/skip-build" 2>/dev/null || true)" ]]; then
+    [[ -t 1 ]] && log "Skipping $id, which was rolled back"
+    return 0
+  fi
+  tarball="$(json_field "$STATE/frontend.json" tarball)"
+  sha="$(json_field "$STATE/frontend.json" sha256)"
   log "Downloading $id"
   tmp="$(mktemp -d "$STATE/download.XXXXXX")"
-  # Progress bar in a terminal; quiet under launchd so the log stays readable.
   local quiet=-q
   [[ -t 1 ]] && quiet=
-  scp $quiet -o BatchMode=yes "$ZEUS:$zip" "$tmp/build.zip" || { rm -rf "$tmp"; log "Download failed for $id"; return 1; }
-  [[ "$(shasum -a 256 "$tmp/build.zip" | cut -d' ' -f1)" == "$sha" ]] || {
+  scp $quiet -o BatchMode=yes "$ZEUS:$tarball" "$tmp/frontend.tar.gz" || { rm -rf "$tmp"; log "Download failed for $id"; return 1; }
+  [[ "$(shasum -a 256 "$tmp/frontend.tar.gz" | cut -d' ' -f1)" == "$sha" ]] || {
     rm -rf "$tmp"
     log "Checksum mismatch for $id"
     return 1
   }
-  ditto -x -k "$tmp/build.zip" "$tmp/app" || { rm -rf "$tmp"; log "Could not unpack $id"; return 1; }
-  [[ -d "$tmp/app/$APP_NAME.app" ]] || { rm -rf "$tmp"; log "Zip has no $APP_NAME.app"; return 1; }
-  rm -f "$tmp/build.zip"
-  echo "$id" >"$tmp/build"
+  mkdir "$tmp/dist"
+  tar -xzf "$tmp/frontend.tar.gz" -C "$tmp/dist" || { rm -rf "$tmp"; log "Could not unpack $id"; return 1; }
+  [[ -f "$tmp/dist/index.html" ]] || { rm -rf "$tmp"; log "Build $id has no index.html"; return 1; }
+  echo "$id" >"$tmp/dist/.t3fork-build"
   rm -rf "$STAGED"
-  mv "$tmp" "$STAGED"
+  mv "$tmp/dist" "$STAGED"
+  rm -rf "$tmp"
   log "Staged $id"
 }
 
-# The watcher, the 30-minute check and the sidebar button can all stage or
-# install at once. Without this lock, a second install moved the freshly
-# installed app aside and then found nothing staged, leaving no app at all.
+# The watcher and the 5-minute check can stage or install at once.
 with_lock() { # command...
   local lock="$STATE/update.lock" pid rc=0 waiting=0
   for _ in $(seq 1 300); do
@@ -132,70 +154,70 @@ with_lock() { # command...
   return 1
 }
 
-install_staged() { with_lock install_staged_locked "$@"; }
+install_staged() { with_lock install_staged_locked; }
 
+# Two renames on one volume, so a running app sees a whole build swap in
+# rather than a half-copied one. It reloads its window once index.html lands.
 install_staged_locked() {
   local id
   id="$(staged_id)"
   [[ -n "$id" ]] || { log "Nothing staged"; return 0; }
-  [[ -d "$STAGED/app/$APP_NAME.app" ]] || {
-    log "Staged $id has no app; discarding it"
+  [[ -f "$STAGED/index.html" ]] || {
+    log "Staged $id has no index.html; discarding it"
     rm -rf "$STAGED"
     return 1
   }
-  local was_running=0
-  if app_running; then
-    was_running=1
-    log "Quitting $APP_NAME"
-    osascript -e "tell application \"$APP_NAME\" to quit" >/dev/null 2>&1 || true
-    for _ in $(seq 1 30); do app_running || break; sleep 1; done
-    app_running && { log "$APP_NAME did not quit; try again"; return 1; }
-  fi
   rm -rf "$PREVIOUS"
-  if [[ -d "$APP" ]]; then
-    mkdir -p "$PREVIOUS"
-    mv "$APP" "$PREVIOUS/" || { log "Could not move the current app aside"; return 1; }
-    installed_id >"$PREVIOUS/build"
+  if [[ -d "$CURRENT" ]]; then
+    mv "$CURRENT" "$PREVIOUS" || { log "Could not move the current build aside"; return 1; }
   fi
-  if ! mv "$STAGED/app/$APP_NAME.app" "$APP"; then
+  if ! mv "$STAGED" "$CURRENT"; then
     log "Could not install $id; restoring the previous build"
-    [[ -d "$PREVIOUS/$APP_NAME.app" && ! -e "$APP" ]] && mv "$PREVIOUS/$APP_NAME.app" "$APP"
+    [[ -d "$PREVIOUS" && ! -e "$CURRENT" ]] && mv "$PREVIOUS" "$CURRENT"
     return 1
   fi
-  xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
-  echo "$id" >"$STATE/installed-build"
-  rm -rf "$STAGED"
   log "Installed $id"
-  [[ $1 == "reopen" || $was_running -eq 1 ]] && open "$APP"
-  return 0
+}
+
+rollback_locked() {
+  [[ -d "$PREVIOUS" ]] || { log "No previous build"; return 1; }
+  installed_id >"$STATE/skip-build"
+  rm -rf "$STAGED" "$STATE/frontend-rolled-back"
+  [[ -d "$CURRENT" ]] && mv "$CURRENT" "$STATE/frontend-rolled-back"
+  mv "$PREVIOUS" "$CURRENT"
+  rm -rf "$STATE/frontend-rolled-back"
+  log "Rolled back to $(installed_id)"
 }
 
 case "${1:-install}" in
   check)
     fetch_latest || { log "Could not reach Zeus"; exit 0; }
     report_failure
+    report_version_mismatch
     stage_latest || exit 0
     [[ -n "$(staged_id)" ]] || exit 0
     # A running app picks the staged build up when it next quits or starts.
-    app_running || install_staged noreopen
+    if ! app_running || [[ ! -d "$CURRENT" ]]; then install_staged; fi
     ;;
   install)
     fetch_latest || log "Could not reach Zeus; using any staged build"
+    report_version_mismatch
     stage_latest || true
     if [[ -z "$(staged_id)" ]]; then
       log "Already on $(installed_id)"
       exit 0
     fi
-    install_staged reopen
+    install_staged
+    if app_running; then log "$APP_NAME reloads its window with the new build"; fi
     ;;
   watch)
     # Start from the current state so an already-open app isn't treated as
-    # just launched (and restarted) when the watcher itself starts.
+    # just launched when the watcher itself starts.
     if app_running; then was_running=1; else was_running=0; fi
     while true; do
       if app_running; then running=1; else running=0; fi
       if [[ $running -eq 0 && -n "$(staged_id)" ]]; then
-        install_staged noreopen || true
+        install_staged || true
       fi
       if [[ $running -eq 1 && $was_running -eq 0 ]]; then
         launched_at=$(date +%s)
@@ -203,8 +225,7 @@ case "${1:-install}" in
           { fetch_latest && stage_latest; } || true
         fi
         if [[ -n "$(staged_id)" ]] && (($(date +%s) - launched_at < LAUNCH_UPDATE_WINDOW)); then
-          notify "Updating T3 Code (Brandon)" "Restarting into $(staged_id)"
-          install_staged reopen || true
+          install_staged || true
         fi
       fi
       was_running=$running
@@ -212,28 +233,22 @@ case "${1:-install}" in
     done
     ;;
   rollback)
-    [[ -d "$PREVIOUS/$APP_NAME.app" ]] || { log "No previous build"; exit 1; }
-    app_running && osascript -e "tell application \"$APP_NAME\" to quit" >/dev/null 2>&1 || true
-    for _ in $(seq 1 30); do app_running || break; sleep 1; done
-    rm -rf "$APP"
-    mv "$PREVIOUS/$APP_NAME.app" "$APP"
-    cp "$PREVIOUS/build" "$STATE/installed-build"
-    rm -rf "$PREVIOUS"
-    log "Rolled back to $(installed_id)"
-    open "$APP"
+    with_lock rollback_locked
     ;;
   status)
+    echo "frontend:  $CURRENT"
     echo "installed: $(installed_id)"
     echo "staged:    $(staged_id)"
-    fetch_latest 2>/dev/null && {
-      echo "latest:    $(json_field "$STATE/latest.json" buildId)"
+    echo "app:       $APP_NAME $(app_version)"
+    if fetch_latest 2>/dev/null; then
+      echo "latest:    $(json_field "$STATE/frontend.json" buildId)"
       echo "zeus sync: $(json_field "$STATE/status.json" state) - $(json_field "$STATE/status.json" message) ($(json_field "$STATE/status.json" at))"
       echo "changes:"
-      json_field "$STATE/latest.json" changes
-    }
+      json_field "$STATE/frontend.json" changes
+    fi
     ;;
   *)
-    sed -n '2,12p' "$0"
+    sed -n '2,17p' "$0"
     exit 2
     ;;
 esac

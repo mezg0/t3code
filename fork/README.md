@@ -1,21 +1,30 @@
-# T3 Code (Brandon)
+# Brandon's T3 Code fork
 
-A small, frontend-only fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). Read this
-before changing the fork, its tooling, or anything about how Zeus and Hermes run T3 Code.
+A small, web-frontend-only fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). Read
+this before changing the fork, its tooling, or anything about how Zeus and Hermes run T3 Code.
+
+**How it ships:** Hermes runs the **official** T3 Code Nightly and loads the fork's web build through
+upstream's custom frontend feature (View → Use Custom Frontend…, see
+[`docs/user/custom-frontends.md`](../docs/user/custom-frontends.md)). Until 2026-12-08 the fork
+shipped as its own desktop app, "T3 Code (Brandon)"; that app, its Electron build and the
+desktop-side fork code are gone.
 
 ## Machines
 
 - **Zeus** (`zeus.tail91d1cf.ts.net`) is Brandon's always-on MacBook Pro. It runs the **official**
   T3 Code Nightly (`/Applications/T3 Code (Nightly).app`), whose server hosts every project and agent
   thread. It also holds this checkout (`~/code/t3code`), builds the fork and runs the upkeep thread.
-- **Hermes** (`hermes.tail91d1cf.ts.net`) is Brandon's MacBook Air. It runs this fork as
-  "T3 Code (Brandon)" and connects to Zeus's server. Brandon works from Hermes and never touches
+- **Hermes** (`hermes.tail91d1cf.ts.net`) is Brandon's MacBook Air. It runs the official
+  "T3 Code (Nightly)" with the fork's web frontend loaded from `~/t3-frontend/current`, and
+  connects to Zeus's server. Brandon works from Hermes and never touches
   Zeus's screen, so anything you want him to see goes through T3 Code (threads, previews) or Hermes.
 - Hermes reaches Zeus through T3 Connect (the relay), with a direct tailnet connection as backup.
   Zeus also allows SSH from Hermes, which the updater uses.
 
-The fork only changes the client. Zeus's server is stock, so the fork's client must match the
-server's version: every build is based on the exact Nightly tag Zeus runs.
+The fork only changes the web frontend. Zeus's server and Hermes's desktop app are both stock, and
+the frontend talks to both, so **three versions must match**: Zeus's Nightly, Hermes's Nightly and
+the tag the fork is built on. Every build is based on the exact Nightly tag Zeus runs; Hermes's
+updater notifies when Hermes's app is on a different version.
 
 ## Repository layout
 
@@ -27,7 +36,7 @@ server's version: every build is based on the exact Nightly tag Zeus runs.
 - `fork/` holds everything fork-specific:
   - `sync.sh`: rebase, verify, build and publish (see below).
   - `UPKEEP.md`: instructions for the upkeep thread.
-  - `hermes/t3-update`, `hermes/install.sh`, `hermes/update-t3.applescript`: the Hermes updater.
+  - `hermes/t3-update`, `hermes/install.sh`: the Hermes updater.
 - Root `AGENTS.md` has a short pointer to this file. Keep fork notes here, not in upstream docs.
 
 ## Making a change
@@ -92,34 +101,46 @@ shell in `~/Library/Caches/ms-playwright/chromium_headless_shell-*/` (there's no
 1. Reads Zeus's Nightly version and rebases `origin/brandon` onto tag `v<version>` (a no-op when
    it's already there).
 2. Runs `pnpm install`, typecheck and the web unit tests.
-3. Builds an ad-hoc signed arm64 "T3 Code (Brandon)" zip into `~/t3-fork-builds/builds/` and
-   writes `~/t3-fork-builds/latest.json` (build ID `<version>+<commit>`).
+3. Builds `apps/web/dist` with `vp build`, packs it without source maps into
+   `~/t3-fork-builds/builds/<build>/frontend.tar.gz` (about 80 MB) and writes
+   `~/t3-fork-builds/frontend.json` (build ID `<version>+<commit>`). No T3 Connect settings are
+   baked in: the desktop app hands its own to a custom frontend that has none.
 4. Force-pushes the rebased `brandon`.
 
 On failure it keeps the last good build and records why in `~/t3-fork-builds/status.json` (logs in
 `~/t3-fork-builds/logs/`). Run it yourself to ship straight away: `~/code/t3code/fork/sync.sh`.
+`latest.json` and the `.zip` builds in `~/t3-fork-builds` are leftovers from the desktop app and
+can be deleted once Hermes has switched over.
 
 **Daily upkeep.** A persistent "T3 fork upkeep" thread (id in `~/t3-fork-builds/upkeep-thread`,
 in the t3code project) owns a T3 scheduled task that sends it `sync` every day at 06:00 Zeus time.
 It runs `sync.sh` and fixes rebase conflicts or failing checks, following `fork/UPKEEP.md`. There
 is no launchd job any more; the scheduled task is the only trigger.
 
-**Hermes updates** (`fork/hermes/t3-update`, installed at `~/.local/bin/t3-update`):
+**Hermes** (`fork/hermes/t3-update`, installed at `~/.local/bin/t3-update`) copies builds into
+`~/t3-frontend/current`, the folder its T3 Code (Nightly) loads as a custom frontend. The app
+remembers that path and watches it: when a new `index.html` lands it reloads the window by itself
+(servers and agents keep running). Builds are only built on Zeus; Hermes never needs a checkout.
 
-- `check` runs every 5 minutes (launchd `com.brandon.t3fork.update`). It fetches `latest.json` from
-  Zeus over SSH, downloads and verifies a new build into staging, and installs it straight away if
-  the app is closed. It doesn't notify; a running app picks the build up later.
+- `check` runs every 5 minutes (launchd `com.brandon.t3fork.update`). It fetches `frontend.json`
+  from Zeus over SSH, downloads and verifies a new build into staging, and installs it straight
+  away if the app is closed. A running app isn't reloaded mid-work; it picks the build up later.
+  It also notifies once when the Zeus build failed, or when Hermes's app version differs from the
+  build's.
 - `watch` runs all the time (launchd `com.brandon.t3fork.watch`). It installs a staged build as
-  soon as the app quits, and restarts into a newer build if one is ready within 30 seconds of launch.
-- `t3-update status` shows the installed, staged and latest builds; `t3-update rollback` goes back
-  one build.
-- Installs are serialised by a lock, so the watcher and the check can't race.
-- The only notifications are "build failed" and "Updating T3 Code (Brandon)" (an auto-restart
-  just after launch).
-- To get a fresh build onto Hermes without waiting, run `t3-update install` on Hermes (it quits
-  and reopens the app). Zeus can't SSH into Hermes; Hermes pulls.
-- After editing `t3-update`, copy it to `~/.local/bin/t3-update` on Hermes and restart the watcher
-  there: `launchctl kickstart -k gui/$(id -u)/com.brandon.t3fork.watch`.
+  soon as the app quits, and installs a newer build (one window reload) if one is ready within 30
+  seconds of launch.
+- `t3-update` (no argument) installs the latest build now; `t3-update status` shows the installed,
+  staged and latest builds and the app version; `t3-update rollback` goes back one build and skips
+  the bad one until a newer build is published.
+- Installs are two renames under a lock, so the app never loads a half-copied build.
+- Zeus can't SSH into Hermes; Hermes pulls. After editing `t3-update` or `install.sh`, rerun the
+  installer on Hermes: `ssh brandongomes@zeus.tail91d1cf.ts.net 'cat ~/code/t3code/fork/hermes/install.sh' | bash`.
+
+**Setting Hermes up** (once, by Brandon on Hermes): install the official T3 Code Nightly at Zeus's
+version, run the installer above, then View → Use Custom Frontend… → `~/t3-frontend/current`
+(full path) → Trust and Use. Pair it with Zeus and import the `brandon` theme (see below).
+**View → Restore Bundled Frontend** switches back to stock if a build is ever broken.
 
 ## Updating the Nightly on Zeus
 
@@ -133,6 +154,8 @@ been discussed but not built. To update by hand:
 3. Quit "T3 Code (Nightly)", move the old app aside as a backup, put the new one in
    `/Applications`, reopen it, and wait for `http://127.0.0.1:3773/.well-known/t3/environment`.
 4. Run `fork/sync.sh` (or send `sync` to the upkeep thread) so the fork rebuilds on the new version.
+5. Update Hermes's T3 Code (Nightly) to the same version (Brandon clicks Update there, or installs the
+   same release zip). `t3-update` notifies him when the two differ.
 
 Restarting the Nightly **interrupts every running agent thread** and briefly disconnects Brandon,
 including the thread doing it. Check with Brandon first, and run the restart from something that
@@ -178,8 +201,8 @@ Anything CSS can do is not fork code. It lives in the `brandon` environment them
 on Zeus can change it with the `t3_theme_read` / `t3_theme_set` MCP tools (from a full-access
 thread) or by editing that file (write a temp file and rename it into place); clients using the
 theme restyle live, with no fork build. Hermes runs no environment of its own, so it doesn't get
-environment themes: import the theme file there (Settings → Appearance), and import it again after
-changing it. Only the theme carries these tweaks: switching to another theme drops them, while the
+environment themes: import the theme file in Hermes's T3 Code (Nightly) (Settings → Appearance), and
+import it again after changing it. Only the theme carries these tweaks: switching to another theme drops them, while the
 fork's behaviour stays.
 
 Decisions the CSS records, so nobody re-litigates them:
@@ -245,8 +268,13 @@ Decisions the CSS records, so nobody re-litigates them:
 - **Key points were tried and cut.** A cheap model picking out what not to miss in a long reply
   shipped twice, first as in-place highlights and then as a card under the reply, and Brandon
   didn't find either useful. Don't bring it back without asking.
+- **The thinking indicator is a 3×3 dot-matrix ripple** (`apps/web/src/fork/ThinkingDotsIcon.tsx`)
+  in place of upstream's brain icon, one loop every 1.2s.
+- **Per-tab browser zoom was dropped on 2026-12-08.** It was desktop code
+  (`apps/desktop/src/preview/Manager.ts`), which a custom frontend can't carry, along with the
+  build script's app name override.
 - **The fork is only the idle skyline, no row motion, the hidden details card, background work
-  on the composer, the placeholder and per-project stashes.** On 2026-10-25 everything
+  on the composer, the thinking loader, the placeholder and per-project stashes.** On 2026-10-25 everything
   else was dropped (thread tags, project groups and their shortcuts, the project filter shortcut,
   launched-thread nesting, the Overview removal and the sidebar update button), because upstream
   covers enough of it; on 2026-11-17 the one-line rows and inset panel moved to the theme, and the
@@ -257,7 +285,9 @@ Decisions the CSS records, so nobody re-litigates them:
 
 ## Rules for fork changes
 
-- Frontend only. Fork state that needs storing, such as Spaces, lives on the client.
+- Web frontend only (`apps/web` and the packages it bundles). Changes to `apps/desktop` or the
+  server never reach Hermes, because Hermes runs the official app and Zeus the official server.
+  Fork state that needs storing lives on the client.
 - Small, isolated commits; new features in new files; few-line hooks into upstream code.
 - Work in worktrees, ship through `sync.sh`, and never leave `~/code/t3code` dirty.
 - If a change would alter what an existing fork feature does, ask Brandon first.
