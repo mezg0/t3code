@@ -45,6 +45,7 @@ import { environmentCatalog } from "./connection/catalog";
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
+import { registerBrandonTheme } from "./fork/brandonTheme";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -328,6 +329,8 @@ export function startAppServices(): AppRouter {
   });
   startTelemetry();
   startClientErrorReporting();
+  // Fork: install (and on the first launch, select) the brandon theme.
+  registerBrandonTheme();
   startEnvironmentThemeRepaint();
   startThemeBackground();
   startBrowserChromeThemeSync(router);
