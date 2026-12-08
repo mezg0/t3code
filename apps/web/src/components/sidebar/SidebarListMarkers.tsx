@@ -9,7 +9,6 @@ import {
   type SidebarListMarker,
 } from "../Sidebar.logic";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarThreadRow";
-import { SidebarSectionLabel } from "../../fork/SidebarSectionLabel";
 
 function SortableSidebarMarker(props: {
   marker: SidebarListMarker;
@@ -81,49 +80,15 @@ export function SidebarDragBoundary(props: {
   label: string;
   visible: boolean;
   isDropTarget: boolean;
-  // Fork: an always-visible, collapsible section label with a thread count. It takes
-  // the 24px the drag projection gives a boundary label, so rows stay put on pickup.
-  rest?: { count: number; expanded: boolean; onToggle: () => void };
-  // Fork: rows on both sides and no label at rest, so a hairline fills those 24px.
-  separated?: boolean;
 }) {
-  if (props.rest) {
-    return (
-      <SortableSidebarMarker
-        marker={props.marker}
-        data-testid={`sidebar-${props.marker}`}
-        className="relative mx-0.5 h-6"
-      >
-        <SidebarSectionLabel
-          label={props.label}
-          count={props.rest.count}
-          expanded={props.rest.expanded}
-          onToggle={props.rest.onToggle}
-          isDropTarget={props.isDropTarget}
-        />
-      </SortableSidebarMarker>
-    );
-  }
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn(
-        "pointer-events-none relative mx-0.5",
-        !props.separated && "-mb-px",
-        props.separated || props.visible ? "h-6" : "h-0",
-      )}
+      className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
     >
-      {props.separated && !props.visible ? (
-        <span aria-hidden className="absolute inset-x-2 top-3 h-px bg-sidebar-foreground/10" />
-      ) : null}
       {props.visible ? (
-        <div
-          className={cn(
-            "sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2",
-            props.separated && "animate-none!",
-          )}
-        >
+        <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
           <span
             className={cn(
               "shrink-0 text-xs font-medium",

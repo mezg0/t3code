@@ -1,5 +1,7 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- fork test, written before upstream added the rule
+
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";
@@ -64,20 +66,6 @@ function renderSidebar(threads: ReturnType<typeof thread>[]) {
 }
 
 describe("sidebar active threads", () => {
-  it("stay visible with no section label, even if Idle was collapsed before", async () => {
-    localStorage.setItem("t3code:fork:sidebar:active-expanded", "false");
-    await using screen = await renderSidebar([
-      thread("Pinned one", true),
-      thread("Idle one"),
-      thread("Idle two"),
-    ]);
-    await expect.element(screen.getByText("Idle one").first()).toBeInTheDocument();
-    await expect.element(screen.getByText("Idle two").first()).toBeInTheDocument();
-    await expect.element(screen.getByText("Idle", { exact: true })).not.toBeInTheDocument();
-    await expect.element(screen.getByText("All quiet in the city")).not.toBeInTheDocument();
-    localStorage.removeItem("t3code:fork:sidebar:active-expanded");
-  });
-
   it("give way to the skyline when there are none", async () => {
     await using screen = await renderSidebar([thread("Pinned one", true)]);
     await expect.element(screen.getByText("Pinned one").first()).toBeInTheDocument();
