@@ -392,9 +392,6 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 
-// Fork: Pinned collapses like the shelves, and starts open.
-const PINNED_SECTION_EXPANDED_KEY = "t3code:fork:sidebar:pinned-expanded";
-
 const inboxReturns = createInboxReturnTracker();
 
 type SidebarOptimisticDrop = {
@@ -513,11 +510,6 @@ function useSidebarThreads(input: {
     false,
     Schema.Boolean,
   );
-  const [pinnedSectionExpanded, setPinnedSectionExpanded] = useLocalStorage(
-    PINNED_SECTION_EXPANDED_KEY,
-    true,
-    Schema.Boolean,
-  );
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
@@ -578,9 +570,6 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
-  const visiblePinnedThreads = pinnedSectionExpanded
-    ? pinnedThreads
-    : routeThreadOnly(pinnedThreads, routeRowThreadKey);
   const projectFolders =
     folderGroups === null
       ? null
@@ -609,7 +598,7 @@ function useSidebarThreads(input: {
           };
         });
   const orderedThreads = [
-    ...visiblePinnedThreads,
+    ...pinnedThreads,
     ...(projectFolders === null
       ? activeThreads
       : projectFolders.flatMap((folder) => folder.threads)),
@@ -652,9 +641,6 @@ function useSidebarThreads(input: {
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
-    pinnedSectionExpanded,
-    togglePinnedSection: () => setPinnedSectionExpanded((value) => !value),
-    visiblePinnedThreads,
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -1432,9 +1418,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleSnoozedShelf,
     workingShelfExpanded,
     toggleWorkingShelf,
-    pinnedSectionExpanded,
-    togglePinnedSection,
-    visiblePinnedThreads,
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
@@ -2274,7 +2257,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    const pinnedRows = rowsOf(visiblePinnedThreads, "pinned");
+    const pinnedRows = rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
     const activeRows = rowsOf(activeThreads, "active");
@@ -4244,15 +4227,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="pinned-header"
                               label={gt({ context: "sidebar section" })`Pinned`}
                               visible={from !== null}
-                              {...(pinnedThreads.length > 0
-                                ? {
-                                    rest: {
-                                      count: pinnedThreads.length,
-                                      expanded: pinnedSectionExpanded,
-                                      onToggle: togglePinnedSection,
-                                    },
-                                  }
-                                : {})}
                               isDropTarget={dragTargetSection === "pinned"}
                             />,
                           );
@@ -4264,10 +4238,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="pinned-divider"
                               label={gt({ context: "sidebar section" })`Active`}
                               visible={from !== null}
-                              separated={
-                                pinnedThreads.length > 0 &&
-                                (activeThreads.length > 0 || (projectFolders?.length ?? 0) > 0)
-                              }
                               isDropTarget={dragTargetSection === "active"}
                             />,
                           );
