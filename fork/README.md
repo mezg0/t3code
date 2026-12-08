@@ -23,8 +23,8 @@ desktop-side fork code are gone.
 
 The fork only changes the web frontend. Zeus's server and Hermes's desktop app are both stock, and
 the frontend talks to both, so **three versions must match**: Zeus's Nightly, Hermes's Nightly and
-the tag the fork is built on. Every build is based on the exact Nightly tag Zeus runs; Hermes's
-updater notifies when Hermes's app is on a different version.
+the tag the fork is built on. Every build is based on the exact Nightly tag Zeus runs. The sidebar's
+Update button moves both apps together and the fork follows on its own (see "Updating T3 Code").
 
 ## Repository layout
 
@@ -124,8 +124,10 @@ remembers that path and watches it: when a new `index.html` lands it reloads the
 
 - `check` runs every 5 minutes (launchd `com.brandon.t3fork.update`). It fetches `frontend.json`
   from Zeus over SSH, downloads and verifies a new build into staging, and installs it straight
-  away if the app is closed. A running app isn't reloaded mid-work; it picks the build up later.
-  It also notifies once when the Zeus build failed, or when Hermes's app version differs from the
+  away if the app is closed. A running app isn't reloaded mid-work for a fork change; it picks the
+  build up later. The exception is a build that brings the frontend to the app's own version after
+  an update (see below). It also starts `sync.sh` on Zeus when Zeus's Nightly is newer than the
+  build, and notifies once when the Zeus build failed or Hermes's app version differs from the
   build's.
 - `watch` runs all the time (launchd `com.brandon.t3fork.watch`). It installs a staged build as
   soon as the app quits, and installs a newer build (one window reload) if one is ready within 30
@@ -142,24 +144,35 @@ version, run the installer above, then View → Use Custom Frontend… → `~/t3
 (full path) → Trust and Use. Pair it with Zeus and import the `brandon` theme (see below).
 **View → Restore Bundled Frontend** switches back to stock if a build is ever broken.
 
-## Updating the Nightly on Zeus
+## Updating T3 Code (Zeus and Hermes)
 
-**The V2 Nightly never downloads updates by itself.** Upstream disables auto-download and
-install-on-quit, so it only updates when someone clicks Update in Zeus's own window, which Brandon
-never sees. Zeus falls behind until it's updated deliberately; an automatic daily installer has
-been discussed but not built. To update by hand:
+**Brandon updates both machines with one click:** the **Update** button at the bottom of the sidebar
+in Hermes's T3 Code updates Hermes's app and every connected server that's behind, including Zeus's
+Nightly, which relaunches by itself. The button is stock web UI, so the fork's frontend has it.
+Neither Nightly downloads updates on its own (upstream turns off auto-download), so nothing changes
+until he clicks it. Then the fork follows without anyone doing anything:
+
+1. Within 5 minutes, Hermes's `t3-update check` sees Zeus on a newer version than the published
+   build and starts `fork/sync.sh` on Zeus over SSH (once per Zeus version).
+2. `sync.sh` rebases onto the new tag and publishes a build a couple of minutes later.
+3. The next check installs it, even into a running app, because it matches the app's version and
+   the installed build doesn't. The window reloads once.
+
+If the rebase or checks fail, Hermes keeps the old build, Brandon gets a "build failed"
+notification, and the 06:00 upkeep run fixes it (or send `sync` to the upkeep thread). An old
+frontend on a newer app and server mostly works in the meantime.
+
+Zeus's restart **interrupts every running agent thread**; "Continue threads after restarts" resumes
+them once it's back. An agent should never restart Zeus's Nightly from its own shell: it kills the
+thread doing it. If Zeus has to be updated without Brandon's click:
 
 1. Download the official signed `T3-Code-<version>-arm64.zip` from the `v<version>` GitHub release.
 2. Check it: `codesign --verify --deep --strict` on the app, and its `CFBundleShortVersionString`.
-3. Quit "T3 Code (Nightly)", move the old app aside as a backup, put the new one in
-   `/Applications`, reopen it, and wait for `http://127.0.0.1:3773/.well-known/t3/environment`.
-4. Run `fork/sync.sh` (or send `sync` to the upkeep thread) so the fork rebuilds on the new version.
-5. Update Hermes's T3 Code (Nightly) to the same version (Brandon clicks Update there, or installs the
-   same release zip). `t3-update` notifies him when the two differ.
-
-Restarting the Nightly **interrupts every running agent thread** and briefly disconnects Brandon,
-including the thread doing it. Check with Brandon first, and run the restart from something that
-survives it (a launchd job, as `~/t3-fork-builds/v2-watcher.sh` did), not from a thread's shell.
+3. From something that survives the restart (a launchd job, not a thread's shell), quit
+   "T3 Code (Nightly)", move the old app aside as a backup, put the new one in `/Applications`,
+   reopen it, and wait for `http://127.0.0.1:3773/.well-known/t3/environment`.
+4. Check with Brandon first. Hermes's app then needs the same version (`t3-update` notifies him when
+   they differ), and the fork rebuilds on its own as above.
 
 ## Running the T3 CLI on Zeus
 

@@ -7,7 +7,9 @@
 #                        now. A running app reloads its window by itself.
 #   t3-update check      Download a new build into staging (runs from
 #                        launchd). Installs straight away if the app is not
-#                        running.
+#                        running, or if the build matches an app whose
+#                        installed build doesn't. Asks Zeus to rebuild when
+#                        Zeus's Nightly is newer than the published build.
 #   t3-update watch      Runs under launchd: installs a staged build as soon as
 #                        the app quits, and when the app starts, checks Zeus
 #                        and installs a newer build if one is ready within
@@ -50,6 +52,7 @@ json_field() { # file field
 installed_id() { cat "$CURRENT/.t3fork-build" 2>/dev/null || true; }
 staged_id() { cat "$STAGED/.t3fork-build" 2>/dev/null || true; }
 app_version() { defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null || true; }
+build_version() { echo "${1%%+*}"; } # build IDs are <version>+<commit>
 
 # pgrep truncates names to 16 characters and treats the parentheses as regex,
 # so match the executable path literally. No grep -q: it exits on the first
@@ -81,16 +84,50 @@ report_failure() {
 }
 
 # The frontend is built for the Nightly Zeus runs. Hermes's app should be the
-# same version, or the frontend may call desktop features the app lacks.
+# same version, or the frontend may call desktop features the app lacks. Right
+# after an update the build lags for a few minutes, so only a mismatch that
+# lasts half an hour is worth a notification.
 report_version_mismatch() {
-  local built app key
+  local built app key since
   built="$(json_field "$STATE/frontend.json" version)"
   app="$(app_version)"
-  [[ -n "$built" && -n "$app" && "$built" != "$app" ]] || return 0
+  if [[ -z "$built" || -z "$app" || "$built" == "$app" ]]; then
+    rm -f "$STATE/mismatch-since"
+    return 0
+  fi
   key="$app -> $built"
+  if [[ "$(head -1 "$STATE/mismatch-since" 2>/dev/null || true)" != "$key" ]]; then
+    printf '%s\n%s\n' "$key" "$(date +%s)" >"$STATE/mismatch-since"
+    return 0
+  fi
+  since="$(sed -n 2p "$STATE/mismatch-since")"
+  (($(date +%s) - since >= 1800)) || return 0
   [[ "$key" != "$(cat "$STATE/notified-mismatch" 2>/dev/null || true)" ]] || return 0
   echo "$key" >"$STATE/notified-mismatch"
-  notify "T3 Code versions differ" "Hermes runs $app; Zeus and the fork are on $built. Update whichever is behind."
+  notify "T3 Code versions differ" "Hermes runs $app; the fork is built for $built. Update whichever is behind."
+}
+
+# The sidebar's Update button updates Hermes's app and Zeus's Nightly together;
+# this makes the fork follow within minutes instead of at the 06:00 sync. Once
+# per Zeus version, so a failing sync isn't retried (and notified) every check.
+request_sync() {
+  local zeus built
+  built="$(json_field "$STATE/frontend.json" version)"
+  zeus="$(remote "defaults read '$APP/Contents/Info' CFBundleShortVersionString" 2>/dev/null || true)"
+  [[ -n "$zeus" && -n "$built" && "$zeus" != "$built" ]] || return 0
+  [[ "$zeus" != "$(cat "$STATE/sync-requested" 2>/dev/null || true)" ]] || return 0
+  echo "$zeus" >"$STATE/sync-requested"
+  log "Zeus runs $zeus but the build is for $built; asking Zeus to rebuild"
+  remote "nohup ~/code/t3code/fork/sync.sh >/dev/null 2>&1 </dev/null &" || true
+}
+
+# A build for the app's own version replaces one that isn't, even mid-work:
+# one window reload beats running a frontend from another version.
+fixes_mismatch() {
+  local app
+  app="$(app_version)"
+  [[ -n "$app" && "$(build_version "$(staged_id)")" == "$app" &&
+    "$(build_version "$(installed_id)")" != "$app" ]]
 }
 
 stage_latest() { with_lock stage_latest_locked; }
@@ -193,11 +230,12 @@ case "${1:-install}" in
   check)
     fetch_latest || { log "Could not reach Zeus"; exit 0; }
     report_failure
-    report_version_mismatch
+    request_sync
     stage_latest || exit 0
+    report_version_mismatch
     [[ -n "$(staged_id)" ]] || exit 0
-    # A running app picks the staged build up when it next quits or starts.
-    if ! app_running || [[ ! -d "$CURRENT" ]]; then install_staged; fi
+    # Otherwise a running app picks the staged build up when it next quits or starts.
+    if ! app_running || [[ ! -d "$CURRENT" ]] || fixes_mismatch; then install_staged; fi
     ;;
   install)
     fetch_latest || log "Could not reach Zeus; using any staged build"
