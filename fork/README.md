@@ -109,8 +109,6 @@ shell in `~/Library/Caches/ms-playwright/chromium_headless_shell-*/` (there's no
 
 On failure it keeps the last good build and records why in `~/t3-fork-builds/status.json` (logs in
 `~/t3-fork-builds/logs/`). Run it yourself to ship straight away: `~/code/t3code/fork/sync.sh`.
-`latest.json` and the `.zip` builds in `~/t3-fork-builds` are leftovers from the desktop app and
-can be deleted once Hermes has switched over.
 
 **Daily upkeep.** A persistent "T3 fork upkeep" thread (id in `~/t3-fork-builds/upkeep-thread`,
 in the t3code project) owns a T3 scheduled task that sends it `sync` every day at 06:00 Zeus time.
