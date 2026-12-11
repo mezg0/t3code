@@ -74,6 +74,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  ListTodoIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -172,6 +173,7 @@ import {
   threadHasStarted,
 } from "../lib/chatThreadActions";
 import { readNewThreadProjectRef } from "../lib/newThreadProject";
+import { openNewTaskDialog } from "../fork/newTask";
 import {
   appendBrowsePathSegment,
   findProjectByPath,
@@ -1559,7 +1561,6 @@ function OpenCommandPaletteDialog(props: {
         ),
         searchTitle: gt`New thread in ${{ project: activeProjectTitle }}`,
         icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
-        shortcutCommand: "chat.newLocal",
         run: async () => {
           await startNewThreadFromContext({
             activeDraftThread,
@@ -1581,6 +1582,17 @@ function OpenCommandPaletteDialog(props: {
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
     });
   }
+
+  // Fork: New task takes the New local shortcut (Cmd-Shift-N).
+  actionItems.push({
+    kind: "action",
+    value: "action:new-task",
+    searchTerms: ["new task", "task", "todo", "to-do", "add"],
+    title: gt`New task`,
+    icon: <ListTodoIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "chat.newLocal",
+    run: async () => openNewTaskDialog(contextualProjectRef),
+  });
 
   if (scratchTargetEnvironmentId !== null) {
     actionItems.push({

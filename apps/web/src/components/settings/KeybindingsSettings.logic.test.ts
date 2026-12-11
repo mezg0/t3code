@@ -376,7 +376,7 @@ describe("KeybindingsSettings.logic", () => {
     const rows = buildKeybindingRows(config);
     const chatNew = rows.find((row) => row.command === "chat.new");
 
-    expect(chatNew?.conflicts).toEqual(["Chat: New Local"]);
+    expect(chatNew?.conflicts).toEqual(["Chat: New Task"]);
     const disabledRows = buildKeybindingRows([
       config[0],
       { ...config[1], whenAst: { type: "identifier", name: "false" } },
@@ -390,6 +390,6 @@ describe("KeybindingsSettings.logic", () => {
         key: "mod+n",
         when: "",
       }),
-    ).toEqual(["Chat: New Local"]);
+    ).toEqual(["Chat: New Task"]);
   });
 });
