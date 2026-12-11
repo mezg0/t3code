@@ -22,8 +22,7 @@ import {
 } from "../hooks/useHandleNewThread";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
-import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { openNewTaskDialog } from "../fork/newTask";
+import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import {
   pickableProjectGroups,
@@ -149,10 +148,10 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
 
   return registerCommands(
     {
-      // Fork: the New local shortcut (Cmd-Shift-N) adds a task instead.
+      // Fork: the New local shortcut (Cmd-Shift-N) picks a project for a new task instead.
       "chat.newLocal": (event) => {
         claim(event);
-        openNewTaskDialog(resolveThreadActionProjectRef(readThreadContext()));
+        openCommandPalette({ open: "new-thread-in", task: true });
       },
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();

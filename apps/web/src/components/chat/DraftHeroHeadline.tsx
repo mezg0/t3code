@@ -1,6 +1,7 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { DraftId } from "~/composerDraftStore";
+import { openTaskDraft, useIsTaskDraft } from "../../fork/newTask";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
@@ -89,8 +90,10 @@ export function DraftHeroHeadline({
   const isTriageDraftPrompt = useComposerDraftStore((store) =>
     draftId ? isTriagePrompt(store.getComposerDraft(draftId)?.prompt ?? "") : false,
   );
+  // Fork: a task draft sits in a pseudo group, which it never joins.
+  const isTask = useIsTaskDraft(draftId);
   const groupName = useComposerDraftStore((store) =>
-    draftId ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
+    draftId && !isTask ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
   );
   // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
   const sendsToGroup =
@@ -163,6 +166,18 @@ export function DraftHeroHeadline({
       return;
     }
     pendingScratchRef.current = null;
+    // Fork: a task draft moves by opening the other project's task draft with its text.
+    if (isTask) {
+      const store = useComposerDraftStore.getState();
+      const prompt = store.getComposerDraft(draftId)?.prompt;
+      return openTaskDraft(
+        openProjectDraft,
+        scopeProjectRef(project.environmentId, project.id),
+        prompt,
+      ).then((opened) => {
+        if (opened && opened.draftId !== draftId) store.setPrompt(draftId, "");
+      });
+    }
     if (!moveDraftToProject(draftId, project)) {
       const projectRef = scopeProjectRef(project.environmentId, project.id);
       const group = useComposerDraftStore.getState().getDraftSession(draftId)?.group;
@@ -251,12 +266,17 @@ export function DraftHeroHeadline({
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
       {hasResolvedProject && !isScratchDraft ? (
-        <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
+        <DraftHeroProjectHeading
+          projectName={resolvedProjectTitle ?? gt`Choose a project`}
+          task={isTask}
+        >
           {projectSelector}
         </DraftHeroProjectHeading>
       ) : (
         <h1 className="w-full text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
-          {isScratchDraft ? (
+          {isScratchDraft && isTask ? (
+            <T>What needs doing?</T>
+          ) : isScratchDraft ? (
             <T>What should we work on?</T>
           ) : canChooseProject ? (
             <T>

@@ -8,16 +8,21 @@ const PROJECT_SLOT = "\uE000";
 export function DraftHeroProjectHeading({
   children,
   projectName,
+  task = false,
 }: {
   children: ReactNode;
   projectName: string;
+  /** Fork: a task draft asks what needs doing. */
+  task?: boolean;
 }) {
   const gt = useGT();
   // One sentence for translators; the layout places the project picker at the placeholder.
   // The flex gap stands in for the space before it; the suffix keeps its own leading space.
-  const [before = "", after = ""] = gt`What should we build in ${{ project: PROJECT_SLOT }}?`.split(
-    PROJECT_SLOT,
-  );
+  const [before = "", after = ""] = (
+    task
+      ? gt`What needs doing in ${{ project: PROJECT_SLOT }}?`
+      : gt`What should we build in ${{ project: PROJECT_SLOT }}?`
+  ).split(PROJECT_SLOT);
   const buildIn = before.trim();
   const buildInSuffix = after.trimEnd();
   const containerRef = useRef<HTMLDivElement>(null);
