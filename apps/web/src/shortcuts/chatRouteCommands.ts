@@ -18,7 +18,8 @@ import {
 } from "../hooks/useHandleNewThread";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
-import { startNewThreadFromContext } from "../lib/chatThreadActions";
+import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
+import { openNewTaskDialog } from "../fork/newTask";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -132,7 +133,11 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
 
   return registerCommands(
     {
-      "chat.newLocal": startNewLocal,
+      // Fork: the New local shortcut (Cmd-Shift-N) adds a task instead.
+      "chat.newLocal": (event) => {
+        claim(event);
+        openNewTaskDialog(resolveThreadActionProjectRef(readThreadContext()));
+      },
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();
         const environmentId = scratch.scratchEnvironmentId(

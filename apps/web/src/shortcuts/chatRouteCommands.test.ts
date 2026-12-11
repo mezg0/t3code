@@ -31,7 +31,7 @@ describe("new thread commands", () => {
   it.each([
     { mode: "normal", count: 2, command: "chat.new", picker: true },
     { mode: "boring", count: 1, command: "chat.new", picker: false },
-    { mode: "boring", count: 2, command: "chat.newLocal", picker: false },
+    // Fork: chat.newLocal opens New task (src/fork/newTask.tsx) rather than a thread.
   ] as const)("$mode sidebar, $count projects, $command: picker=$picker", (scenario) => {
     using _settings = vi.spyOn(settings, "getClientSettings").mockReturnValue({
       ...DEFAULT_CLIENT_SETTINGS,

@@ -2091,7 +2091,9 @@ export default function ChatView(props: ChatViewProps) {
   const showComposerContextStrip =
     !embedded &&
     shouldShowComposerContextStrip({
-      isDraftHeroState,
+      // Fork: a task (a thread that has never run) picks its workspace like a new thread.
+      isDraftHeroState:
+        isDraftHeroState || (isServerThread && activeMessageCount === 0 && !envLocked),
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,

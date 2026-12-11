@@ -1,4 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { threadHasStarted } from "../../lib/chatThreadActions";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -48,6 +49,7 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  CircleIcon,
   CircleDashedIcon,
   CircleDotDashedIcon,
   ClockIcon,
@@ -665,6 +667,7 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertIcon,
   done: CircleCheckIcon,
   woke: AlarmClockIcon,
+  task: CircleIcon,
 } as const;
 
 function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
@@ -991,7 +994,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                           icon: "done" as const,
                           className: "text-success-foreground",
                         }
-                      : null;
+                      : // Fork: a thread that has never run is a task.
+                        !threadHasStarted(thread)
+                        ? {
+                            label: gt({ context: "thread status: never run" })`Task`,
+                            icon: "task" as const,
+                            className: "text-muted-foreground",
+                          }
+                        : null;
   const topStatus =
     status === "connecting" || status === "reconnecting" || status === "offline"
       ? {

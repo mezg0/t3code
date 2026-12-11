@@ -536,7 +536,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "composer.previousWorktree": msg("Composer: Previous Worktree"),
   "composer.branch": msg("Composer: Branch"),
   "chat.new": msg("Chat: New"),
-  "chat.newLocal": msg("Chat: New Local"),
+  "chat.newLocal": msg("Chat: New Task"), // Fork: the shortcut adds a task.
   "chat.newWithoutProject": msg("Chat: New Without Project"),
   "chat.find": msg("Chat: Find"),
   "editor.openFavorite": msg("Editor: Open Favorite"),
