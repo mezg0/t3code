@@ -54,6 +54,7 @@ import {
 import { createModelSelection } from "@t3tools/shared/model";
 import { type SetStateAction, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { addTaskFromDraft, isTaskDraft } from "../../fork/newTask";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -458,6 +459,17 @@ export function useComposerSend(input: ComposerSendInput) {
     },
   ) => {
     e?.preventDefault();
+    // Fork: Send on a task draft adds the task without starting the agent.
+    if (draftId && isTaskDraft(draftId)) {
+      await addTaskFromDraft(draftId, (threadRef) =>
+        navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(threadRef),
+          replace: true,
+        }),
+      );
+      return;
+    }
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
     let promptAtSend = detachedOverride ? detachedOverride.prompt : promptRef.current;

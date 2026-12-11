@@ -1,4 +1,5 @@
 import { m } from "../i18n/messages";
+import { useIsTaskDraft } from "../fork/newTask";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
@@ -581,6 +582,7 @@ export default function ChatView(props: ChatViewProps) {
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
+  const isTaskDraftScreen = useIsTaskDraft(draftId);
   const handleNewThread = useNewThreadHandler();
   const routeThreadRef = scopeThreadRef(environmentId, threadId);
   const routeThreadKey = scopedThreadKey(routeThreadRef);
@@ -2090,8 +2092,10 @@ export default function ChatView(props: ChatViewProps) {
         );
   const showComposerContextStrip =
     !embedded &&
+    !isTaskDraftScreen &&
     shouldShowComposerContextStrip({
-      // Fork: a task (a thread that has never run) picks its workspace like a new thread.
+      // Fork: a task (a thread that has never run) picks its workspace like a new thread; a task
+      // draft hides it, since the workspace is chosen when the task starts.
       isDraftHeroState:
         isDraftHeroState || (isServerThread && activeMessageCount === 0 && !envLocked),
       persistInActiveThreads: settings.persistComposerContextStrip,

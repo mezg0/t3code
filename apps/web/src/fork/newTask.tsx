@@ -1,99 +1,65 @@
-import { scopedProjectKey } from "@t3tools/client-runtime/environment";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
+  AuthOrchestrationOperateScope,
   DEFAULT_RUNTIME_MODE,
   type ModelSelection,
-  type RuntimeMode,
   type ScopedProjectRef,
+  type ScopedThreadRef,
+  type ThreadGroup,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { msg, T, useGT } from "gt-react";
-import { useState } from "react";
-import { create } from "zustand";
+import { msg } from "gt-react";
 
-import { Button } from "../components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogFooter,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../components/ui/dialog";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { useComposerDraftStore } from "../composerDraftStore";
-import { useScratchProject } from "../hooks/useScratchProject";
-import { useEnvironmentLookups, useSortedProjectGroups } from "../components/CommandPaletteLookups";
-import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
+import {
+  type DraftId,
+  finalizePromotedDraftThreadByRef,
+  useComposerDraftStore,
+} from "../composerDraftStore";
+import type { NewThreadHandler } from "../hooks/useHandleNewThread";
 import { m } from "../i18n/messages";
-import { newThreadId } from "../lib/utils";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { readProject } from "../state/entities";
 import { readEnvironment, readEnvironmentProviders } from "../state/environments";
+import { readEnvironmentScope } from "../state/session";
 import { threadEnvironment } from "../state/threads";
-import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE } from "../types";
 
-// A task is a thread that has never run: a titled to-do in the inbox. Sending in it starts the
-// agent, and settling it checks it off.
+// A task is a thread that has never run. Its draft sits in the project's draft slot for this
+// pseudo group, so it never replaces the project's ordinary draft; Send adds the thread
+// (without the group) and does not start the agent.
+const TASK_DRAFT_GROUP: ThreadGroup = { id: "t3fork-task", name: "Task" };
 
-const NO_PROJECT = "none";
-
-const useNewTaskRequest = create<{
-  readonly request: { projectRef: ScopedProjectRef | null } | null;
-}>(() => ({ request: null }));
-
-/** Opens the New task dialog, starting on `projectRef` (a scratch project means No project). */
-export function openNewTaskDialog(projectRef: ScopedProjectRef | null): void {
-  useNewTaskRequest.setState({ request: { projectRef } });
+function isTaskDraftGroup(group: ThreadGroup | null | undefined): boolean {
+  return group?.id === TASK_DRAFT_GROUP.id;
 }
 
-function closeNewTaskDialog(): void {
-  useNewTaskRequest.setState({ request: null });
+export function isTaskDraft(draftId: DraftId | null | undefined): boolean {
+  return draftId
+    ? isTaskDraftGroup(useComposerDraftStore.getState().getDraftSession(draftId)?.group)
+    : false;
 }
 
-// Sending in a task uses the composer's model as a new thread would, so this only needs to be valid.
-function taskThreadDefaults(
-  project: EnvironmentProject,
-): { modelSelection: ModelSelection; runtimeMode: RuntimeMode } | null {
-  const settings = readEnvironment(project.environmentId)?.serverConfig?.settings;
-  const projectSettings = settings
-    ? resolveProjectSettings(settings, project.id, project).settings
-    : null;
-  const drafts = useComposerDraftStore.getState();
-  const sticky =
-    drafts.stickyActiveProvider === null
-      ? undefined
-      : drafts.stickyModelSelectionByProvider[drafts.stickyActiveProvider];
-  const modelSelection =
-    projectSettings?.defaultModelSelection ??
-    sticky ??
-    project.defaultModelSelection ??
-    (settings
-      ? resolveProjectDefaultProviderModelSelection(
-          readEnvironmentProviders(project.environmentId) ?? [],
-          settings,
-          project.id,
-        )
-      : null);
-  if (!modelSelection) return null;
-  return {
-    modelSelection,
-    runtimeMode: projectSettings?.defaultRuntimeMode ?? DEFAULT_RUNTIME_MODE,
-  };
+export function useIsTaskDraft(draftId: DraftId | null | undefined): boolean {
+  return useComposerDraftStore((store) =>
+    draftId ? isTaskDraftGroup(store.getDraftSession(draftId)?.group) : false,
+  );
+}
+
+/** Opens the new-thread screen for a task in `projectRef`, carrying `prompt` when it moves. */
+export function openTaskDraft(
+  handleNewThread: NewThreadHandler,
+  projectRef: ScopedProjectRef,
+  prompt?: string,
+) {
+  return handleNewThread(projectRef, {
+    group: TASK_DRAFT_GROUP,
+    ...(prompt ? { prompt } : {}),
+  });
 }
 
 function reportTaskFailure(description: string | null) {
@@ -106,181 +72,85 @@ function reportTaskFailure(description: string | null) {
   );
 }
 
-function NewTaskForm({
-  initialProjectRef,
-}: {
-  readonly initialProjectRef: ScopedProjectRef | null;
-}) {
-  const gt = useGT();
-  const scratch = useScratchProject();
-  const createThread = useOrchestrationCommand(threadEnvironment.create, {
-    reportFailure: false,
-  });
-  // The sidebar's grouping, order and names, as the command palette's project picker uses.
-  const { environmentLabelById } = useEnvironmentLookups();
-  const projectGroups = useSortedProjectGroups(environmentLabelById);
-  const options = buildSidebarProjectPickerEntries({
-    groups: pickableProjectGroups(projectGroups),
-    preferredProjectRef: initialProjectRef,
-  })
-    .filter(
-      ({ targetProject }) =>
-        !isScratchProject(
-          targetProject,
-          scratch.scratchWorkspaceRootFor(targetProject.environmentId),
-        ),
+function fallbackModelSelection(project: EnvironmentProject): ModelSelection | null {
+  const settings = readEnvironment(project.environmentId)?.serverConfig?.settings;
+  if (!settings) return project.defaultModelSelection;
+  return (
+    resolveProjectSettings(settings, project.id, project).settings.defaultModelSelection ??
+    project.defaultModelSelection ??
+    resolveProjectDefaultProviderModelSelection(
+      readEnvironmentProviders(project.environmentId) ?? [],
+      settings,
+      project.id,
     )
-    .map(({ group, targetProject, isPreferred }) => ({
-      key: scopedProjectKey({
-        environmentId: targetProject.environmentId,
-        projectId: targetProject.id,
-      }),
-      label: group.displayName,
-      project: targetProject,
-      isPreferred,
-    }));
-  const noProjectEnvironmentId = scratch.scratchEnvironmentId(
-    initialProjectRef?.environmentId ?? null,
   );
-  const [projectKey, setProjectKey] = useState(
-    () =>
-      options.find((option) => option.isPreferred)?.key ??
-      (noProjectEnvironmentId === null ? options[0]?.key : NO_PROJECT) ??
-      NO_PROJECT,
-  );
-  const [title, setTitle] = useState("");
-  const [saving, setSaving] = useState(false);
-  const trimmed = title.trim();
+}
 
-  const items: Record<string, string> =
-    noProjectEnvironmentId === null ? {} : { [NO_PROJECT]: gt`No project` };
-  for (const option of options) items[option.key] = option.label;
+function taskTitle(prompt: string): string {
+  const firstLine =
+    prompt
+      .split("\n")
+      .find((line) => line.trim().length > 0)
+      ?.trim() ?? "";
+  return firstLine.length > 120 ? `${firstLine.slice(0, 119)}…` : firstLine;
+}
 
-  const resolveProject = async (): Promise<EnvironmentProject | null> => {
-    if (projectKey !== NO_PROJECT) {
-      return options.find((option) => option.key === projectKey)?.project ?? null;
-    }
-    if (noProjectEnvironmentId === null) return null;
-    return scratch.openScratchProject(noProjectEnvironmentId, m(msg("Could not add task")));
-  };
-
-  const addTask = async (): Promise<boolean> => {
-    const project = await resolveProject();
-    if (!project) return false;
-    const defaults = taskThreadDefaults(project);
-    if (!defaults) {
-      reportTaskFailure(m(msg("No model is available on this machine.")));
-      return false;
-    }
-    const result = await createThread({
-      environmentId: project.environmentId,
+/**
+ * Send on a task draft: adds its thread without a message, opens it, and keeps the text as the
+ * task's unsent prompt on this device. Returns false when there was nothing to add.
+ */
+export async function addTaskFromDraft(
+  draftId: DraftId,
+  openThread: (threadRef: ScopedThreadRef) => Promise<unknown>,
+): Promise<boolean> {
+  const store = useComposerDraftStore.getState();
+  const session = store.getDraftSession(draftId);
+  const composer = store.getComposerDraft(draftId);
+  const prompt = composer?.prompt.trim() ?? "";
+  if (!session || prompt.length === 0) return false;
+  const project = readProject(scopeProjectRef(session.environmentId, session.projectId));
+  if (!project) {
+    reportTaskFailure(m(msg("The task's project is not available.")));
+    return false;
+  }
+  if (!readEnvironmentScope(session.environmentId, AuthOrchestrationOperateScope)) {
+    reportTaskFailure(m(msg("This connection cannot change threads or projects.")));
+    return false;
+  }
+  const activeProvider = composer?.activeProvider ?? null;
+  const modelSelection =
+    (activeProvider ? composer?.modelSelectionByProvider[activeProvider] : undefined) ??
+    fallbackModelSelection(project);
+  if (!modelSelection) {
+    reportTaskFailure(m(msg("No model is available on this machine.")));
+    return false;
+  }
+  const command = threadEnvironment.create;
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    command,
+    {
+      environmentId: session.environmentId,
       input: {
-        threadId: newThreadId(),
-        projectId: project.id,
-        title: trimmed,
-        modelSelection: defaults.modelSelection,
-        runtimeMode: defaults.runtimeMode,
+        threadId: session.threadId,
+        projectId: session.projectId,
+        title: taskTitle(prompt),
+        modelSelection,
+        runtimeMode: session.runtimeMode ?? DEFAULT_RUNTIME_MODE,
         interactionMode: DEFAULT_INTERACTION_MODE,
         branch: null,
         worktreePath: null,
       },
-    });
-    if (result._tag === "Failure") {
-      reportTaskFailure(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? null);
-      return false;
-    }
-    return true;
-  };
-
-  const save = async () => {
-    if (saving || trimmed.length === 0) return;
-    setSaving(true);
-    const added = await addTask().catch((error: unknown) => {
-      reportTaskFailure(thrownErrorMessage(error, m) ?? null);
-      return false;
-    });
-    setSaving(false);
-    if (added) closeNewTaskDialog();
-  };
-
-  return (
-    <form
-      className="flex min-h-0 flex-col"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <DialogHeader>
-        <DialogTitle>
-          <T>New task</T>
-        </DialogTitle>
-      </DialogHeader>
-      <DialogPanel>
-        <div className="grid gap-3">
-          <Input
-            aria-label={gt`Task`}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder={gt`What needs doing?`}
-            disabled={saving}
-            autoFocus
-          />
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-task-project">
-              <T>Project</T>
-            </Label>
-            <Select
-              value={projectKey}
-              items={items}
-              onValueChange={(value) => {
-                if (typeof value === "string") setProjectKey(value);
-              }}
-            >
-              <SelectTrigger id="new-task-project" disabled={saving}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup>
-                {noProjectEnvironmentId === null ? null : (
-                  <SelectItem value={NO_PROJECT}>
-                    <T>No project</T>
-                  </SelectItem>
-                )}
-                {options.map((option) => (
-                  <SelectItem key={option.key} value={option.key}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </div>
-        </div>
-      </DialogPanel>
-      <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>
-          <T>Cancel</T>
-        </DialogClose>
-        <Button type="submit" disabled={saving || trimmed.length === 0}>
-          {saving ? gt`Adding…` : gt`Add task`}
-        </Button>
-      </DialogFooter>
-    </form>
+    },
+    { label: command.label, reportFailure: false, reportDefect: true },
   );
-}
-
-/** Hosted once at the root, so the shortcut and the command palette can open it from anywhere. */
-export function NewTaskDialogHost() {
-  const request = useNewTaskRequest((state) => state.request);
-  return (
-    <Dialog
-      open={request !== null}
-      onOpenChange={(open) => {
-        if (!open) closeNewTaskDialog();
-      }}
-    >
-      <DialogPopup className="max-w-md">
-        {request ? <NewTaskForm initialProjectRef={request.projectRef} /> : null}
-      </DialogPopup>
-    </Dialog>
-  );
+  if (result._tag === "Failure") {
+    reportTaskFailure(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? null);
+    return false;
+  }
+  const threadRef = scopeThreadRef(session.environmentId, session.threadId);
+  await openThread(threadRef);
+  finalizePromotedDraftThreadByRef(threadRef);
+  useComposerDraftStore.getState().setPrompt(threadRef, composer?.prompt ?? prompt);
+  return true;
 }

@@ -166,7 +166,8 @@ import {
   startNewThreadFromContext,
   threadHasStarted,
 } from "../lib/chatThreadActions";
-import { openNewTaskDialog } from "../fork/newTask";
+import { openTaskDraft } from "../fork/newTask";
+import { openCommandPalette } from "../commandPaletteBus";
 import {
   appendBrowsePathSegment,
   findProjectByPath,
@@ -530,7 +531,10 @@ function OpenCommandPaletteDialog(props: {
   const updateProject = useOrchestrationCommand(projectEnvironment.update, {
     label: "project unarchive",
   });
-  const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
+  const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread, openScratchProject } =
+    useScratchProject();
+  // Fork: the project picker opened for a task opens task drafts.
+  const pickingTask = props.openIntent?.kind === "new-thread-in" && props.openIntent.task === true;
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
     reportFailure: false,
@@ -1063,11 +1067,12 @@ function OpenCommandPaletteDialog(props: {
                 member.id === contextualProjectRef.projectId &&
                 isPickableProjectMember(member),
             );
-          await handleNewThread(
-            contextualProjectIsEligible
-              ? contextualProjectRef
-              : scopeProjectRef(project.environmentId, project.id),
-          );
+          const projectRef = contextualProjectIsEligible
+            ? contextualProjectRef
+            : scopeProjectRef(project.environmentId, project.id);
+          await (pickingTask
+            ? openTaskDraft(handleNewThread, projectRef)
+            : handleNewThread(projectRef));
         },
       });
       if (scratchTargetEnvironmentId === null) return projectItems;
@@ -1091,7 +1096,17 @@ function OpenCommandPaletteDialog(props: {
           title: gt`No project`,
           icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
           shortcutCommand: "chat.newWithoutProject" as const,
-          run: () => startScratchThread(scratchTargetEnvironmentId),
+          run: pickingTask
+            ? async () => {
+                const project = await openScratchProject(scratchTargetEnvironmentId);
+                if (project) {
+                  await openTaskDraft(
+                    handleNewThread,
+                    scopeProjectRef(project.environmentId, project.id),
+                  );
+                }
+              }
+            : () => startScratchThread(scratchTargetEnvironmentId),
         },
         ...projectItems.slice(noProjectIndex),
       ];
@@ -1561,7 +1576,7 @@ function OpenCommandPaletteDialog(props: {
     title: gt`New task`,
     icon: <ListTodoIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "chat.newLocal",
-    run: async () => openNewTaskDialog(contextualProjectRef),
+    run: async () => openCommandPalette({ open: "new-thread-in", task: true }),
   });
 
   if (scratchTargetEnvironmentId !== null) {
@@ -2061,7 +2076,7 @@ function OpenCommandPaletteDialog(props: {
             ? [
                 {
                   value: NEW_THREAD_IN_GROUP,
-                  label: gt`Projects`,
+                  label: pickingTask ? gt`New task in` : gt`Projects`,
                   // Every project archived and no "No project" home leaves only adding one.
                   items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
                 },

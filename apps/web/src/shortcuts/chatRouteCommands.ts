@@ -18,8 +18,7 @@ import {
 } from "../hooks/useHandleNewThread";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
-import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { openNewTaskDialog } from "../fork/newTask";
+import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -133,10 +132,10 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
 
   return registerCommands(
     {
-      // Fork: the New local shortcut (Cmd-Shift-N) adds a task instead.
+      // Fork: the New local shortcut (Cmd-Shift-N) picks a project for a new task instead.
       "chat.newLocal": (event) => {
         claim(event);
-        openNewTaskDialog(resolveThreadActionProjectRef(readThreadContext()));
+        openCommandPalette({ open: "new-thread-in", task: true });
       },
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();
