@@ -96,8 +96,8 @@ function taskTitle(prompt: string): string {
 }
 
 /**
- * Send on a task draft: adds its thread without a message, opens it, and keeps the text as the
- * task's unsent prompt on this device. Returns false when there was nothing to add.
+ * Send on a task draft: adds its thread without a message, titled with the text, and opens it.
+ * Returns false when there was nothing to add.
  */
 export async function addTaskFromDraft(
   draftId: DraftId,
@@ -149,8 +149,9 @@ export async function addTaskFromDraft(
     return false;
   }
   const threadRef = scopeThreadRef(session.environmentId, session.threadId);
+  // Finalizing hands the draft's composer to the thread; a task keeps only its title.
+  useComposerDraftStore.getState().clearComposerContent(draftId);
   await openThread(threadRef);
   finalizePromotedDraftThreadByRef(threadRef);
-  useComposerDraftStore.getState().setPrompt(threadRef, composer?.prompt ?? prompt);
   return true;
 }
