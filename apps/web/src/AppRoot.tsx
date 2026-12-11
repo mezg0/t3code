@@ -10,6 +10,7 @@ import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrat
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startGuideRunNotifications } from "./components/pullRequest/guide/PullRequestGuideRunCoordinator";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
+import { installSnoozeShortcut } from "./fork/snoozeShortcut";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { useStableCallback } from "./hooks/useStableCallback";
 import { appAtomRegistry } from "./rpc/atomRegistry";
@@ -29,6 +30,7 @@ function AppNotifications({ router }: { readonly router: AppRouter }) {
   useEffect(() => {
     const stop = [
       installChatRouteCommands(router, m),
+      installSnoozeShortcut(router), // Fork: Cmd-Shift-Z snoozes the open thread.
       installCommandPaletteCommands(router, { messages: m }),
       startBackgroundThreadAnnouncements(appAtomRegistry, router, m),
       startHostFreezeToasts(m),
