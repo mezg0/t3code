@@ -91,6 +91,8 @@ export interface WorkspaceFolderPickerTarget {
 
 export type CommandPaletteOpenIntent =
   | { readonly kind: "change-theme" }
+  // Fork: the open thread's Snooze submenu, for Cmd-Shift-Z.
+  | { readonly kind: "thread-snooze" }
   // Fork: `task` makes the project picker open a task draft.
   | { readonly kind: "new-thread-in"; readonly task?: true }
   | { readonly kind: "change-workspace-folder"; readonly target: WorkspaceFolderPickerTarget }
@@ -128,6 +130,7 @@ export type CommandPaletteUiAction =
   | { readonly _tag: "OpenNewThreadIn"; readonly task?: true }
   | { readonly _tag: "OpenWorkspaceFolder"; readonly target: WorkspaceFolderPickerTarget }
   | { readonly _tag: "OpenChangeTheme" }
+  | { readonly _tag: "OpenThreadSnooze" }
   | {
       readonly _tag: "OpenChildSearch";
       readonly mode: "files" | "content";
@@ -195,6 +198,8 @@ export function reduceCommandPaletteUiState(
       return openWithIntent({ kind: "new-thread-in", ...(action.task ? { task: true } : {}) });
     case "OpenChangeTheme":
       return openWithIntent({ kind: "change-theme" });
+    case "OpenThreadSnooze":
+      return openWithIntent({ kind: "thread-snooze" });
   }
 }
 

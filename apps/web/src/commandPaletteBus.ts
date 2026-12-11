@@ -13,7 +13,7 @@ export interface CommandPaletteLinkedThreads {
 }
 
 export interface CommandPaletteOpenDetail {
-  readonly open?: "add-project" | "new-thread-in";
+  readonly open?: "add-project" | "new-thread-in" | "thread-snooze";
   /** Fork: with new-thread-in, picking a project opens a task draft. */
   readonly task?: boolean;
   /** With add-project: the draft the new project is picked for. */
@@ -28,6 +28,8 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
   if (!isCommandPaletteMounted()) return;
   if (detail.open === "new-thread-in") {
     dispatchCommandPalette({ _tag: "OpenNewThreadIn", ...(detail.task ? { task: true } : {}) });
+  } else if (detail.open === "thread-snooze") {
+    dispatchCommandPalette({ _tag: "OpenThreadSnooze" });
   } else if (detail.open === "add-project") {
     dispatchCommandPalette({
       _tag: "OpenAddProject",

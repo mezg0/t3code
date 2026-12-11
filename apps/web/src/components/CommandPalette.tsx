@@ -74,6 +74,7 @@ import {
   FolderIcon,
   FolderPlusIcon,
   ListTodoIcon,
+  TimerIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -167,6 +168,7 @@ import {
   threadHasStarted,
 } from "../lib/chatThreadActions";
 import { openTaskDraft } from "../fork/newTask";
+import { THREAD_SNOOZE_GROUP } from "../fork/snoozeShortcut";
 import { openCommandPalette } from "../commandPaletteBus";
 import {
   appendBrowsePathSegment,
@@ -334,6 +336,11 @@ function openIntentView(
       return {
         addonIcon: <PaletteIcon className={ADDON_ICON_CLASS} />,
         groups: [{ value: "themes", label: resolve(msg("Change theme")), items: [] }],
+      };
+    case "thread-snooze":
+      return {
+        addonIcon: <TimerIcon className={ADDON_ICON_CLASS} />,
+        groups: [{ value: THREAD_SNOOZE_GROUP, label: resolve(msg("Snooze")), items: [] }],
       };
     case "search":
     case "change-workspace-folder":
@@ -2087,7 +2094,13 @@ function OpenCommandPaletteDialog(props: {
                 ? changeThemeItem.groups
                 : currentView?.groups[0]?.value === "appearance"
                   ? changeAppearanceItem.groups
-                  : (currentView?.groups ?? rootGroups);
+                  : // Fork: Cmd-Shift-Z opens here; the presets come from the open thread.
+                    currentView?.groups[0]?.value === THREAD_SNOOZE_GROUP
+                    ? (currentThreadActionItems.find(
+                        (item): item is CommandPaletteSubmenuItem =>
+                          item.kind === "submenu" && item.value === THREAD_SNOOZE_GROUP,
+                      )?.groups ?? rootGroups)
+                    : (currentView?.groups ?? rootGroups);
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
