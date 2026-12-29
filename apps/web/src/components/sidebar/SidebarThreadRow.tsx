@@ -1,6 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { threadHasStarted } from "../../lib/chatThreadActions";
-import { WorkingDotsIcon } from "../../fork/ThinkingDotsIcon";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -50,6 +49,7 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   CircleIcon,
+  CircleDashedIcon,
   CircleDotDashedIcon,
   ClockIcon,
   FolderGit2Icon,
@@ -709,7 +709,7 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 
 const TOP_STATUS_ICONS = {
   connection: UnplugIcon,
-  working: WorkingDotsIcon, // Fork: the dot-matrix loader, as in the Thinking row.
+  working: CircleDashedIcon,
   waiting: CircleDotDashedIcon,
   input: CircleHelpFilledIcon,
   action: UserAlertFilledIcon,
