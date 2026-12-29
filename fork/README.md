@@ -185,7 +185,7 @@ Decisions the CSS records, so nobody re-litigates them:
   keeps its space, which the drag projection measures.
 - **Distill pass** (`brandon.css`, end of file): sidebar rows keep a fixed status column, so the
   icon-only Snooze and Settle controls never re-truncate a title on hover; code block and table
-  actions show on hover; the composer has a hairline edge. A dot-matrix Working icon in the
+  actions show on hover. A composer hairline edge was tried and removed. A dot-matrix Working icon in the
   sidebar was tried and reverted: several working threads rippling at once was distracting.
 - **Sidebar statuses are icons only** (`SidebarThreadRow.tsx`): Working, Done, Task and the rest show
   their icon without the word or the running time; the label stays for screen readers. The recent

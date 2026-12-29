@@ -331,9 +331,3 @@ a[aria-label="T3 Code home"] {
     opacity: 1;
   }
 }
-
-/* The composer has a hairline edge, so it reads as a field against the panel. Upstream draws its
-   own outline while a banner is attached; that one wins then. */
-:not(:has([data-composer-banner-surface="attached"])) > [data-chat-composer-surface] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
-}
