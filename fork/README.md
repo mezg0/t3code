@@ -190,6 +190,10 @@ Decisions the CSS records, so nobody re-litigates them:
 - **Sidebar statuses are icons only** (`SidebarThreadRow.tsx`): Working, Done, Task and the rest show
   their icon without the word or the running time; the label stays for screen readers. The recent
   threads switcher keeps upstream's full label.
+- **An empty thread shows a dot-matrix scene** (`apps/web/src/fork/EmptyThreadScene.tsx`): a
+  crescent moon over water, in the skyline's style, in place of upstream's boxed chat icon. It is
+  static. Brandon also saw a monochrome palette and a denser, flatter layout (no row icons, no
+  message bubble) on 2026-12-29 and passed on both.
 - **No sidebar row motion.** Upstream's slide/fade when rows reorder, appear or leave (and the
   glide after a drag-drop) is switched off in `Sidebar.tsx`; rows snap into place. It runs in
   JavaScript, so CSS can't turn it off.

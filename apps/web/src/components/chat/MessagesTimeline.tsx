@@ -90,13 +90,13 @@ import {
   ArrowRightIcon,
   BotIcon,
   CircleAlertIcon,
-  MessageSquareIcon,
   MessagesSquareIcon,
   Minimize2Icon,
   ChevronDownIcon,
   ChevronRightIcon,
 } from "lucide-react";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import { EmptyThreadScene } from "../../fork/EmptyThreadScene";
 import { Skeleton } from "../ui/skeleton";
 import { ExpandedImagePreview } from "./ExpandedImagePreview";
 import {
@@ -1917,9 +1917,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
           )}
           {hideEmptyPlaceholder ? null : (
             <Empty size="compact">
-              <EmptyMedia variant="icon">
-                <MessageSquareIcon />
-              </EmptyMedia>
+              {/* Fork: a dot-matrix scene in place of the boxed icon. */}
+              <EmptyThreadScene />
               <EmptyHeader>
                 <EmptyTitle>
                   <T>No messages yet</T>
