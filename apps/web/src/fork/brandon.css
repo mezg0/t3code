@@ -300,3 +300,40 @@ a[aria-label="T3 Code home"] {
 :root:root {
   --thread-group: var(--sidebar-foreground);
 }
+
+/* Distill pass (~/.agents/DESIGN_RULES.md): less chrome at rest, nothing moves on hover. */
+
+/* A fixed status column: the hover controls fit the room the time or status keeps, so a title
+   never re-truncates when the pointer reaches its row. The controls are icons; the buttons keep
+   their accessible names. */
+[data-testid="sidebar-row-card"] [class~="group/sidebar-status-slot"] {
+  min-width: 2.875rem;
+}
+
+[data-testid="sidebar-row-card"] [class~="group/sidebar-status-slot"] button {
+  font-size: 0;
+  gap: 0;
+}
+
+/* Code block and table actions show while the block is hovered or focused. */
+@media (hover: hover) {
+  .chat-markdown-codeblock-header [role="toolbar"],
+  .chat-markdown-table-container > div:has(> button[aria-label="Copy table"]) {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+
+  .chat-markdown-codeblock:is(:hover, :focus-within)
+    .chat-markdown-codeblock-header
+    [role="toolbar"],
+  .chat-markdown-table-container:is(:hover, :focus-within)
+    > div:has(> button[aria-label="Copy table"]) {
+    opacity: 1;
+  }
+}
+
+/* The composer has a hairline edge, so it reads as a field against the panel. Upstream draws its
+   own outline while a banner is attached; that one wins then. */
+:not(:has([data-composer-banner-surface="attached"])) > [data-chat-composer-surface] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
+}

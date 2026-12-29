@@ -129,6 +129,9 @@ To fix it (an agent on Hermes, in `~/code/t3code`):
 
 ## Look and feel: `brandon.css` and `brandon-theme.json`
 
+The brief for any fork UI change is Brandon's `~/.agents/DESIGN_RULES.md`: check a change against it
+before showing it.
+
 - **`brandon.css`** is Brandon's layout and styling CSS. `apps/web/src/fork/brandonCss.ts` applies
   it at startup whatever theme is selected. It goes in an adopted stylesheet after the page's own
   CSS and after the theme's, so its rules win the same way a theme's custom CSS does. It reads
@@ -180,6 +183,10 @@ Decisions the CSS records, so nobody re-litigates them:
   as the pointer crossed the sidebar. A sleeping cat was tried first and Brandon didn't want it.
   Upstream's own empty states (no threads, scoped project) win, and it hides while dragging but
   keeps its space, which the drag projection measures.
+- **Distill pass** (`brandon.css`, end of file): sidebar rows keep a fixed status column, so the
+  icon-only Snooze and Settle controls never re-truncate a title on hover; code block and table
+  actions show on hover; the composer has a hairline edge. The sidebar's Working status is the
+  dot-matrix loader (`WorkingDotsIcon`).
 - **Sidebar statuses are icons only** (`SidebarThreadRow.tsx`): Working, Done, Task and the rest show
   their icon without the word or the running time; the label stays for screen readers. The recent
   threads switcher keeps upstream's full label.
