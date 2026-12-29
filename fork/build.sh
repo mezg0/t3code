@@ -55,7 +55,8 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then dirty="-dirty
 log "Building $commit$dirty on $base"
 
 log "Web typecheck"
-(cd "$WEB" && vp run typecheck)
+# Types only: upstream's lint rules aren't part of the fork's bar.
+(cd "$REPO" && vp exec effect-tsgo vp check --no-fmt --no-lint apps/web)
 
 if [[ "${T3FORK_SKIP_TESTS:-}" == 1 ]]; then
   log "Web unit tests skipped (T3FORK_SKIP_TESTS=1)"

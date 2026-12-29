@@ -67,7 +67,7 @@ build takes about a minute and stamps `dist/.t3fork-build` with the base tag and
 2. Keep changes small so rebases stay clean: new features in new files under
    `apps/web/src/fork/`, and only a few lines in upstream files. Mark fork edits inside upstream
    files with a `Fork:` comment.
-3. Check: `(cd apps/web && vp run typecheck && vp test run --project unit)`.
+3. Check: `vp exec effect-tsgo vp check --no-fmt --no-lint apps/web && (cd apps/web && vp test run --project unit)`.
 4. Commit with a `fork:` or `fork(<area>):` subject, then land it on `brandon` and build:
    ```sh
    cd ~/code/t3code
