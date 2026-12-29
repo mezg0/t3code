@@ -1670,7 +1670,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
   ) : topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+    // Fork: statuses are icons only; the label stays for screen readers.
+    <span className={cn("inline-flex items-center font-medium", topStatus.className)}>
+      <TopStatusIcon icon={topStatus.icon} />
+      <span className="sr-only">{topStatus.label}</span>
+    </span>
   ) : null;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
@@ -2088,7 +2092,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
+                      {/* Fork: statuses are icons only. */}
+                      <span className="sr-only">{topStatus.label}</span>
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">

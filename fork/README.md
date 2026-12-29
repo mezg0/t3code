@@ -180,6 +180,9 @@ Decisions the CSS records, so nobody re-litigates them:
   as the pointer crossed the sidebar. A sleeping cat was tried first and Brandon didn't want it.
   Upstream's own empty states (no threads, scoped project) win, and it hides while dragging but
   keeps its space, which the drag projection measures.
+- **Sidebar statuses are icons only** (`SidebarThreadRow.tsx`): Working, Done, Task and the rest show
+  their icon without the word or the running time; the label stays for screen readers. The recent
+  threads switcher keeps upstream's full label.
 - **No sidebar row motion.** Upstream's slide/fade when rows reorder, appear or leave (and the
   glide after a drag-drop) is switched off in `Sidebar.tsx`; rows snap into place. It runs in
   JavaScript, so CSS can't turn it off.
