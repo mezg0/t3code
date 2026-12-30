@@ -134,8 +134,6 @@ import {
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
 import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
-import { useNeedsYouFirst } from "../fork/needsYou";
-import { SidebarNeedsYouLabel } from "../fork/SidebarNeedsYouLabel";
 import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
@@ -626,14 +624,8 @@ function useSidebarThreads(input: {
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
-  const { pinnedThreads, workingThreads, snoozedThreads, settledThreads } = partition;
-  // Fork: threads that need the user lead the active section.
-  const needsYou = useNeedsYouFirst(
-    partition.activeThreads,
-    routeRowThreadKey,
-    folderGroups === null,
-  );
-  const activeThreads = needsYou.threads;
+  const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
+    partition;
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -715,8 +707,6 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
-    activeThreads,
-    needsYouCount: needsYou.count, // Fork
     workingShelfEnabled,
     threads,
     searchableThreads:
@@ -1503,7 +1493,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedThreads,
     draggableThreadKeys,
     activeThreads,
-    needsYouCount,
     workingThreads,
     snoozedThreads,
     settledThreads,
@@ -2600,20 +2589,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const pinnedRows = rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
-    // Fork: when any thread needs the user, labels split the active rows in two.
-    const activeRows: SidebarListItem[] =
-      needsYouCount === 0
-        ? rowsOf(activeThreads, "active")
-        : [
-            { kind: "marker", marker: "needs-you-header" },
-            ...rowsOf(activeThreads.slice(0, needsYouCount), "active"),
-            ...(needsYouCount < activeThreads.length
-              ? [
-                  { kind: "marker", marker: "everything-else-header" } as const,
-                  ...rowsOf(activeThreads.slice(needsYouCount), "active"),
-                ]
-              : []),
-          ];
+    const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
     if (workingThreads.length > 0) {
@@ -4453,26 +4429,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <SidebarIdleEmptyState key="idle-empty" hidden={from !== null} />,
                             );
                           }
-                          break;
-                        // Fork: the active section's two labels.
-                        case "needs-you-header":
-                        case "everything-else-header":
-                          items.push(
-                            <SidebarNeedsYouLabel
-                              key={item.marker}
-                              marker={item.marker}
-                              label={
-                                item.marker === "needs-you-header"
-                                  ? gt({ context: "sidebar section" })`Needs you`
-                                  : gt({ context: "sidebar section" })`Everything else`
-                              }
-                              count={
-                                item.marker === "needs-you-header"
-                                  ? needsYouCount
-                                  : activeThreads.length - needsYouCount
-                              }
-                            />,
-                          );
                           break;
                         case "working-header":
                           items.push(

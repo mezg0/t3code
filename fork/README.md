@@ -173,14 +173,9 @@ Decisions the CSS records, so nobody re-litigates them:
 
 ## Design decisions (fork code)
 
-- **The sidebar's sections are stock, except Needs you.** Pinned had a collapsible label and a
-  hairline above the active threads until 2026-12-08, when Brandon went back to upstream's sections
-  (upstream's thread groups had just landed).
-- **Needs you** (`apps/web/src/fork/needsYou.ts`): when any active thread is Done and unread, or
-  waits on an approval, an answer or a failure, it leads the active section under a "Needs you"
-  label, with the rest under "Everything else". A group moves as one. The open thread keeps its
-  place until you leave it, so reading a row doesn't move it. With nothing to do, no labels show.
-  Chosen on 2026-12-30 over a skyline status board, a focus mode and pixel-font counts.
+- **The sidebar's sections are stock.** Pinned had a collapsible label and a hairline above the
+  active threads until 2026-12-08, when Brandon went back to upstream's sections (upstream's thread
+  groups had just landed). Only the skyline and the lack of row motion below remain.
 - **A dithered night skyline fills the active section when it's empty**
   (`apps/web/src/fork/SidebarIdleEmptyState.tsx`): a Bayer dither in the theme's muted colour. It
   builds up once from the water when the section empties (after 300ms, so a brief gap doesn't
