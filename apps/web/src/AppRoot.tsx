@@ -11,6 +11,7 @@ import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotic
 import { startGuideRunNotifications } from "./components/pullRequest/guide/PullRequestGuideRunCoordinator";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { installSnoozeShortcut } from "./fork/snoozeShortcut";
+import { installSpaces } from "./fork/spaces";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { useStableCallback } from "./hooks/useStableCallback";
 import { appAtomRegistry } from "./rpc/atomRegistry";
@@ -31,6 +32,7 @@ function AppNotifications({ router }: { readonly router: AppRouter }) {
     const stop = [
       installChatRouteCommands(router, m),
       installSnoozeShortcut(router), // Fork: Cmd-Shift-Z snoozes the open thread.
+      installSpaces(router), // Fork: spaces and Ctrl-1 to Ctrl-9.
       installCommandPaletteCommands(router, { messages: m }),
       startBackgroundThreadAnnouncements(appAtomRegistry, router, m),
       startHostFreezeToasts(m),

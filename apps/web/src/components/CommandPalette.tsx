@@ -281,6 +281,7 @@ import {
 } from "./CommandPaletteThreadItems";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
+import { useSpacePaletteItems } from "../fork/SpaceSwitcher";
 import {
   PORT_FORWARD_GROUP_PREFIX,
   useCommandPalettePortForwardItem,
@@ -619,6 +620,7 @@ function OpenCommandPaletteDialog(props: {
     activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
   );
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
+  const spaceItems = useSpacePaletteItems(); // Fork: spaces.
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
     query: deferredQuery,
@@ -1986,6 +1988,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  actionItems.push(...spaceItems); // Fork: spaces.
   actionItems.push(changeThemeItem);
   actionItems.push(changeAppearanceItem);
 

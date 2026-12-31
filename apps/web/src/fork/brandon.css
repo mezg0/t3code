@@ -331,3 +331,23 @@ a[aria-label="T3 Code home"] {
     opacity: 1;
   }
 }
+
+/* Spaces (`fork/spaces.ts`): the active space's colour tints the window around the conversation
+   panel, like Arc. The sidebar goes clear so the tint runs under it. */
+@media (min-width: 48rem) {
+  :root[data-fork-space-tint] div:has(> main[data-slot="sidebar-inset"]) {
+    background:
+      radial-gradient(
+        140% 90% at 0% 0%,
+        color-mix(in oklab, var(--fork-space-tint) 22%, transparent),
+        transparent 75%
+      ),
+      color-mix(in oklab, var(--fork-space-tint) 9%, var(--sidebar));
+  }
+
+  :root[data-fork-space-tint]
+    [data-slot="sidebar"][data-side="left"]
+    :is([data-slot="sidebar-container"], [data-slot="sidebar-inner"]) {
+    background-color: transparent !important;
+  }
+}

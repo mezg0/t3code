@@ -208,6 +208,13 @@ Decisions the CSS records, so nobody re-litigates them:
   composer's notices, and in threads with no composer.
 - The composer placeholder is just "Ask anything" (`composerPlaceholder.ts`; a theme can't change
   text).
+- **Spaces, after Arc's** (`apps/web/src/fork/spaces.ts`, `SpaceSwitcher.tsx`): a space is a name,
+  an icon, a colour, a sidebar project filter and the thread it last had open. Icons sit in a row
+  above the footer; Ctrl-1 to Ctrl-9, a horizontal trackpad swipe over the sidebar, or Cmd-K switch.
+  The colour tints the window around the conversation panel (`brandon.css`); the theme stays the
+  same. While a space is active, the project filter you pick is saved to it, and upstream's filter
+  chip is hidden. Stored in localStorage only. A first version switched whole themes per space
+  and used name chips; Brandon wanted Arc's icons, swipe and tint instead.
 - **Prompt stashes are per project** (per environment and project). Entries with no project are
   ignored. Upstream shares one list across every project; its "stash is full" cap (no eviction)
   counts only the current project's entries.
