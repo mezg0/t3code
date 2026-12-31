@@ -273,33 +273,72 @@ function applyTint(): void {
   }
 }
 
-// A trackpad swipe arrives as a burst of horizontal wheel events; one burst moves one space.
-const SWIPE_DISTANCE = 60;
-const SWIPE_IDLE_MS = 180;
+function isInSidebar(path: readonly EventTarget[]): boolean {
+  return path.some((node) => node instanceof Element && node.matches('[data-slot="sidebar"]'));
+}
+
+/**
+ * Upstream's back/forward swipe (`HistorySwipeNavigation`) leaves a swipe over the sidebar to
+ * spaces once there are any.
+ */
+export function sidebarSwipeSwitchesSpaces(path: readonly EventTarget[]): boolean {
+  return getSpacesState().spaces.length > 0 && isInSidebar(path);
+}
+
+// Same gesture rules as upstream's back/forward swipe: the axis is picked once the gesture has
+// moved a little, horizontal travel must clearly dominate, and one gesture moves one space.
+const SWIPE_AXIS_LOCK_DISTANCE = 8;
+const SWIPE_DISTANCE = 50;
+// The desktop app reports when a trackpad scroll, momentum included, ends; elsewhere (and as a
+// fallback) a pause this long ends a gesture.
+const SWIPE_IDLE_MS = 250;
+
+type Swipe = { kind: "pending"; sumX: number; sumY: number } | { kind: "tracking"; travel: number };
 
 function installSwipe(): () => void {
-  let travel = 0;
-  let spent = false;
+  if (!isMacPlatform(navigator.platform)) return () => {};
+  // null: waiting for a gesture; "done": the rest of this gesture is ignored.
+  let swipe: Swipe | "done" | null = null;
   let idle: ReturnType<typeof setTimeout> | undefined;
-  const onWheel = (event: WheelEvent) => {
-    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-    if (!(event.target instanceof Element) || !event.target.closest('[data-slot="sidebar"]'))
-      return;
-    clearTimeout(idle);
-    idle = setTimeout(() => {
-      travel = 0;
-      spent = false;
-    }, SWIPE_IDLE_MS);
-    if (spent) return;
-    travel += event.deltaX;
-    if (Math.abs(travel) < SWIPE_DISTANCE) return;
-    spent = true;
-    switchSpaceBy(travel > 0 ? 1 : -1);
+  const reset = () => {
+    swipe = null;
   };
-  window.addEventListener("wheel", onWheel, { passive: true });
+  const stopEnd = window.desktopBridge?.onTrackpadScrollEnd(reset);
+  const onWheel = (event: WheelEvent) => {
+    clearTimeout(idle);
+    idle = setTimeout(reset, SWIPE_IDLE_MS);
+    if (swipe === null) {
+      swipe =
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL ||
+        read().spaces.length === 0 ||
+        !isInSidebar(event.composedPath())
+          ? "done"
+          : { kind: "pending", sumX: 0, sumY: 0 };
+    }
+    if (swipe === "done") return;
+    if (swipe.kind === "pending") {
+      swipe.sumX += event.deltaX;
+      swipe.sumY += event.deltaY;
+      const x = Math.abs(swipe.sumX);
+      const y = Math.abs(swipe.sumY);
+      if (x + y < SWIPE_AXIS_LOCK_DISTANCE) return;
+      swipe = x > 2 * y ? { kind: "tracking", travel: swipe.sumX } : "done";
+      if (swipe === "done") return;
+    } else {
+      swipe.travel += event.deltaX;
+    }
+    if (Math.abs(swipe.travel) < SWIPE_DISTANCE) return;
+    const step = swipe.travel > 0 ? 1 : -1;
+    swipe = "done";
+    switchSpaceBy(step);
+  };
+  window.addEventListener("wheel", onWheel, { capture: true, passive: true });
   return () => {
     clearTimeout(idle);
-    window.removeEventListener("wheel", onWheel);
+    stopEnd?.();
+    window.removeEventListener("wheel", onWheel, { capture: true });
   };
 }
 

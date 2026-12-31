@@ -2,6 +2,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn, isMacPlatform } from "../lib/utils";
+import { sidebarSwipeSwitchesSpaces } from "../fork/spaces";
 import { canNavigateHistory, navigateHistory, type HistoryDirection } from "../navigationHistory";
 
 const SWIPE_TRIGGER_DISTANCE = 120;
@@ -94,6 +95,8 @@ function lockSwipeAxis(
   if (Math.abs(sumX) <= Math.abs(sumY) || isVerticalScroll(Math.abs(sumX), Math.abs(sumY))) {
     return { kind: "ignored" };
   }
+  // Fork: with spaces, a swipe over the sidebar switches spaces instead.
+  if (sidebarSwipeSwitchesSpaces(path)) return { kind: "ignored" };
   // Preview contents can scroll in another document or on the server, outside this DOM.
   if (
     path.some(
