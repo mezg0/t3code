@@ -10,6 +10,7 @@ import {
   GlobeIcon,
   HeartIcon,
   HouseIcon,
+  LayersIcon,
   LeafIcon,
   type LucideIcon,
   MoonIcon,
@@ -167,7 +168,7 @@ function SpaceButton({
       label={
         <>
           {space.name}
-          {index < 9 ? <span className="ms-2 text-muted-foreground">⌃{index + 1}</span> : null}
+          {index < 8 ? <span className="ms-2 text-muted-foreground">⌃{index + 2}</span> : null}
         </>
       }
       render={
@@ -198,6 +199,30 @@ export function SpaceSwitcher() {
   const editingSpace = editing ? spaces.find((space) => space.id === editing.id) : undefined;
   return (
     <div className="flex min-w-0 items-center gap-0.5 px-1" role="group" aria-label={gt`Spaces`}>
+      {spaces.length > 0 ? (
+        <SharedTooltipTrigger
+          label={
+            <>
+              <T>All</T>
+              <span className="ms-2 text-muted-foreground">⌃1</span>
+            </>
+          }
+          render={
+            <button
+              type="button"
+              aria-label={gt`All`}
+              aria-pressed={activeId === null}
+              onClick={() => switchSpace(null)}
+              className={cn(
+                "grid size-7 shrink-0 place-items-center rounded-lg text-foreground transition-[background-color,opacity]",
+                activeId === null ? "bg-sidebar-row-selected" : "opacity-45 hover:opacity-100",
+              )}
+            />
+          }
+        >
+          <LayersIcon aria-hidden className="size-4" />
+        </SharedTooltipTrigger>
+      ) : null}
       {spaces.map((space, index) => (
         <SpaceButton
           key={space.id}
@@ -244,18 +269,31 @@ export function SpaceSwitcher() {
 export function useSpacePaletteItems(): CommandPaletteActionItem[] {
   const gt = useGT();
   const { spaces, activeId } = useSpaces();
-  return spaces.map((space, index) => ({
+  if (spaces.length === 0) return [];
+  const all: CommandPaletteActionItem = {
     kind: "action",
-    value: `action:fork-space:${space.id}`,
-    searchTerms: [space.name, "space", "switch space"],
-    title: gt`Switch to ${space.name}`,
-    description:
-      space.id === activeId ? gt`Current space` : index < 9 ? `⌃${index + 1}` : undefined,
-    icon: (
-      <span className={cn(ITEM_ICON_CLASS, "grid place-items-center")}>
-        <SpaceGlyph space={space} />
-      </span>
-    ),
-    run: async () => switchSpace(space.id),
-  }));
+    value: "action:fork-space:all",
+    searchTerms: ["all", "space", "switch space", "all projects"],
+    title: gt`Switch to All`,
+    description: activeId === null ? gt`Current space` : "⌃1",
+    icon: <LayersIcon className={ITEM_ICON_CLASS} />,
+    run: async () => switchSpace(null),
+  };
+  return [
+    all,
+    ...spaces.map((space, index): CommandPaletteActionItem => ({
+      kind: "action",
+      value: `action:fork-space:${space.id}`,
+      searchTerms: [space.name, "space", "switch space"],
+      title: gt`Switch to ${space.name}`,
+      description:
+        space.id === activeId ? gt`Current space` : index < 8 ? `⌃${index + 2}` : undefined,
+      icon: (
+        <span className={cn(ITEM_ICON_CLASS, "grid place-items-center")}>
+          <SpaceGlyph space={space} />
+        </span>
+      ),
+      run: async () => switchSpace(space.id),
+    })),
+  ];
 }

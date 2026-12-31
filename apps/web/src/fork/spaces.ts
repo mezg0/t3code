@@ -53,13 +53,15 @@ export interface Space {
   readonly lastHref: string | null;
 }
 
+/** `activeId` null is the built-in All space: every project, no tint. */
 export interface SpacesState {
   readonly spaces: readonly Space[];
   readonly activeId: string | null;
+  readonly allLastHref: string | null;
 }
 
 const STORAGE_KEY = "t3code:fork:spaces:v2";
-const EMPTY: SpacesState = { spaces: [], activeId: null };
+const EMPTY: SpacesState = { spaces: [], activeId: null, allLastHref: null };
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -96,7 +98,8 @@ export function decodeSpacesState(raw: string | null): SpacesState {
       typeof record.activeId === "string" && spaces.some((space) => space.id === record.activeId)
         ? record.activeId
         : null;
-    return { spaces, activeId };
+    const allLastHref = typeof record.allLastHref === "string" ? record.allLastHref : null;
+    return { spaces, activeId, allLastHref };
   } catch {
     return EMPTY;
   }
@@ -177,30 +180,40 @@ function slideSidebar(direction: 1 | -1): void {
   );
 }
 
-export function switchSpace(id: string): void {
+/** All first, then the user's spaces: the order of the icon row, the shortcuts and swipes. */
+function spaceOrder({ spaces }: SpacesState): (string | null)[] {
+  return [null, ...spaces.map((space) => space.id)];
+}
+
+/** Switches to a space, or to All with `null`. */
+export function switchSpace(id: string | null): void {
   const current = read();
-  const index = current.spaces.findIndex((space) => space.id === id);
-  const target = current.spaces[index];
-  if (!target || current.activeId === id) return;
-  const from = current.spaces.findIndex((space) => space.id === current.activeId);
+  if (current.activeId === id) return;
+  const order = spaceOrder(current);
+  const to = order.indexOf(id);
+  if (to === -1) return;
+  const from = order.indexOf(current.activeId);
+  const target = current.spaces.find((space) => space.id === id);
   write({ ...current, activeId: id });
-  useUiStateStore.getState().setSidebarProjectScopeKeys(target.projectKeys);
-  if (target.lastHref !== null) navigate?.(target.lastHref);
-  slideSidebar(index > from ? 1 : -1);
+  useUiStateStore.getState().setSidebarProjectScopeKeys(target?.projectKeys ?? []);
+  const href = target ? target.lastHref : current.allLastHref;
+  if (href !== null) navigate?.(href);
+  slideSidebar(to > from ? 1 : -1);
 }
 
 export function switchSpaceByIndex(index: number): boolean {
-  const target = read().spaces[index];
-  if (!target) return false;
-  switchSpace(target.id);
+  const current = read();
+  if (current.spaces.length === 0 || index >= current.spaces.length + 1) return false;
+  switchSpace(spaceOrder(current)[index] ?? null);
   return true;
 }
 
 function switchSpaceBy(step: 1 | -1): void {
-  const { spaces, activeId } = read();
-  const index = spaces.findIndex((space) => space.id === activeId);
-  const next = spaces[index + step];
-  if (next) switchSpace(next.id);
+  const current = read();
+  if (current.spaces.length === 0) return;
+  const order = spaceOrder(current);
+  const index = order.indexOf(current.activeId) + step;
+  if (index >= 0 && index < order.length) switchSpace(order[index] ?? null);
 }
 
 /** Adds a space on every project with an unused colour and makes it active; returns its id. */
@@ -208,7 +221,7 @@ export function createSpace(name: string): string {
   const current = read();
   // The first space keeps the sidebar as it is; later ones start on every project.
   const projectKeys =
-    current.activeId === null ? [...useUiStateStore.getState().sidebarProjectScopeKeys] : [];
+    current.spaces.length === 0 ? [...useUiStateStore.getState().sidebarProjectScopeKeys] : [];
   const used = new Set(current.spaces.map((space) => space.color));
   const space: Space = {
     id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -220,10 +233,9 @@ export function createSpace(name: string): string {
     projectKeys,
     lastHref: null,
   };
-  const from = current.spaces.findIndex((candidate) => candidate.id === current.activeId);
-  write({ spaces: [...current.spaces, space], activeId: space.id });
+  write({ ...current, spaces: [...current.spaces, space], activeId: space.id });
   useUiStateStore.getState().setSidebarProjectScopeKeys(projectKeys);
-  if (from !== -1) slideSidebar(1);
+  if (current.spaces.length > 0) slideSidebar(1);
   return space.id;
 }
 
@@ -243,9 +255,9 @@ export function deleteSpace(id: string): void {
     write({ ...current, spaces });
     return;
   }
-  const next = spaces[Math.min(index, spaces.length - 1)];
-  write({ spaces, activeId: null });
-  if (next) switchSpace(next.id);
+  // Still naming the deleted space, so the switch below always runs, to All when none is left.
+  write({ ...current, spaces });
+  switchSpace(spaces[Math.min(index, spaces.length - 1)]?.id ?? null);
 }
 
 function applyTint(): void {
@@ -298,8 +310,8 @@ function digitIndex(event: KeyboardEvent): number | null {
 
 /**
  * Tints the window, tracks the active space's open thread, switches spaces on a horizontal
- * trackpad swipe over the sidebar, and binds Ctrl-1 to Ctrl-9 on macOS (Cmd-digit already jumps
- * to threads). The server only accepts known keybinding commands, so the keys are fixed.
+ * trackpad swipe over the sidebar, and binds Ctrl-1 (All) to Ctrl-9 on macOS (Cmd-digit already
+ * jumps to threads). The server only accepts known keybinding commands, so the keys are fixed.
  */
 export function installSpaces(router: AnyRouter): () => void {
   navigate = (href) => void router.history.push(href);
@@ -316,7 +328,12 @@ export function installSpaces(router: AnyRouter): () => void {
       return;
     }
     const href = location.href;
-    updateSpace(read().activeId, (space) =>
+    const current = read();
+    if (current.activeId === null) {
+      if (current.allLastHref !== href) write({ ...current, allLastHref: href });
+      return;
+    }
+    updateSpace(current.activeId, (space) =>
       space.lastHref === href ? space : { ...space, lastHref: href },
     );
   };
